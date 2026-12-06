@@ -3,7 +3,7 @@
   "info": {
     "title": "Stocksmith API",
     "version": "v1",
-    "description": "REST API for reading materials, products, components, recipes, manufactures, expenses, orders and inventory adjustments, and for adding and deleting manual inventory adjustments. Times are in UTC, and every timestamp in a response ends in Z. The one exception is inventory adjustments: their dates and their from and to filters are days in the account's time zone."
+    "description": "REST API for reading materials, products, components, recipes, manufactures, expenses, orders and inventory adjustments."
   },
   "servers": [
     {
@@ -225,7 +225,7 @@
             "name": "updated_since",
             "in": "query",
             "required": false,
-            "description": "Return only components changed at or after this ISO 8601 timestamp, compared to the whole second (e.g. 2026-06-20T00:00:00Z), newest first. No offset means UTC. A component counts as changed when its details, stock counts or variations change (a variation's details or stock counts, or a variation being added or removed). Renaming a category, or a variation's attribute label or value, does not count. Pass state=all to include archived components. Removed components are not reported, so do a full read now and then. A malformed value returns 400.",
+            "description": "Return only components changed at or after this ISO 8601 timestamp, compared to the whole second (e.g. 2026-06-20T00:00:00Z; include a time zone), newest first. A component counts as changed when its details, stock counts or variations change (a variation's details or stock counts, or a variation being added or removed). Renaming a category, or a variation's attribute label or value, does not count. Pass state=all to include archived components. Removed components are not reported, so do a full read now and then. A malformed value returns 400.",
             "schema": {
               "type": "string"
             }
@@ -665,7 +665,7 @@
             "name": "from",
             "in": "query",
             "required": false,
-            "description": "Filter by purchase date on or after this point. An ISO 8601 date (e.g. 2026-01-01) starts at midnight UTC. For a day in your own time zone, send a time with an offset (e.g. 2026-01-01T00:00:00+10:00), read as that exact instant. A malformed value returns 400.",
+            "description": "Filter by purchase date on or after this ISO 8601 date (e.g. 2026-01-01)",
             "schema": {
               "type": "string"
             }
@@ -674,7 +674,7 @@
             "name": "to",
             "in": "query",
             "required": false,
-            "description": "Filter by purchase date on or before this point. An ISO 8601 date (e.g. 2026-12-31) includes the whole of that day in UTC. A time with an offset (e.g. 2026-12-31T23:59:59+10:00) is that exact instant. A malformed value returns 400.",
+            "description": "Filter by purchase date on or before this ISO 8601 date (e.g. 2026-12-31)",
             "schema": {
               "type": "string"
             }
@@ -683,7 +683,7 @@
             "name": "updated_since",
             "in": "query",
             "required": false,
-            "description": "Filter by last-modified on or after this ISO 8601 timestamp (e.g. 2026-06-20T00:00:00Z). No offset means UTC.",
+            "description": "Filter by last-modified on or after this ISO 8601 timestamp",
             "schema": {
               "type": "string"
             }
@@ -1549,302 +1549,6 @@
             }
           }
         }
-      },
-      "post": {
-        "summary": "Add a manual adjustment to a material",
-        "tags": [
-          "Inventory adjustments"
-        ],
-        "security": [
-          {
-            "bearer_auth": []
-          }
-        ],
-        "description": "Adds a manual adjustment (reason `adjustment`) to the material's stock. A positive `quantity` adds stock and a negative one takes it away. Stock added by an adjustment is costed at zero.\n\nBalances and costs are recalculated in the background, so `balance_after`, `unit_cost` and `costed` in the response can differ on a later read.\n\nTo retry safely after a timeout, send an `Idempotency-Key` header. A repeat with the same key from the same API key within 24 hours returns the first adjustment with 201 and adds nothing. The same key with a different `date`, `quantity`, `notes`, `category` or material returns 422. Without the header, sending the same request twice adds two adjustments.\n\nNeeds an API key created with \"Allow this key to change data\" ticked in Settings > API Keys. Any other key gets 403, and so does an account on a trial.",
-        "parameters": [
-          {
-            "name": "material_id",
-            "in": "path",
-            "required": true,
-            "description": "Material ID",
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "description": "Optional. A string you make up for this adjustment, such as a UUID, up to 255 characters. Keys are kept for 24 hours.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "the new adjustment, as the list returns it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "inventory_adjustment"
-                  ],
-                  "properties": {
-                    "inventory_adjustment": {
-                      "type": "object",
-                      "required": [
-                        "id",
-                        "date",
-                        "reason",
-                        "adjuster",
-                        "quantity",
-                        "balance_after",
-                        "received",
-                        "costed",
-                        "material_id",
-                        "material_name",
-                        "component_id",
-                        "component_name",
-                        "category",
-                        "notes"
-                      ],
-                      "properties": {
-                        "id": {
-                          "type": "integer"
-                        },
-                        "date": {
-                          "type": "string",
-                          "format": "date",
-                          "description": "Day of the inventory adjustment in the account's time zone (`time_zone` on `GET /api/v1/account`). An adjustment stored without a date shows the account's start date."
-                        },
-                        "reason": {
-                          "type": "string",
-                          "enum": [
-                            "starting",
-                            "purchase",
-                            "manufacture",
-                            "adjustment",
-                            "stocktake"
-                          ]
-                        },
-                        "adjuster": {
-                          "type": "object",
-                          "nullable": true,
-                          "description": "The record behind the adjustment: a purchase (its id is an expense id, `GET /api/v1/expenses/{id}`), a manufacture (`GET /api/v1/manufactures/{id}`) or a stocktake (not yet readable through the API). Null for starting stock and manual adjustments. For a component, `manufacture` covers both making it (positive `quantity`) and using it in another manufacture (negative).",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "enum": [
-                                "purchase",
-                                "manufacture",
-                                "stocktake"
-                              ]
-                            },
-                            "id": {
-                              "type": "integer"
-                            }
-                          }
-                        },
-                        "quantity": {
-                          "type": "string",
-                          "description": "Decimal string, stock units. Negative when stock went down"
-                        },
-                        "balance_after": {
-                          "type": "string",
-                          "nullable": true,
-                          "description": "Decimal string. The running balance after this adjustment, as the history tab shows it, counting purchases still on order. Null for materials that are not inventoriable."
-                        },
-                        "received": {
-                          "type": "boolean",
-                          "description": "False only for a purchase still on order"
-                        },
-                        "costed": {
-                          "type": "boolean",
-                          "nullable": true,
-                          "description": "True when the adjustment carries a unit cost. Null for materials that are not inventoriable."
-                        },
-                        "unit_cost": {
-                          "$ref": "#/components/schemas/Money",
-                          "nullable": true,
-                          "description": "Omitted for view-only users. Null for materials that are not inventoriable. For a purchase still on order it is the average cost at that point, not the price on the purchase."
-                        },
-                        "material_id": {
-                          "type": "integer",
-                          "nullable": true,
-                          "description": "Null for a component's adjustments"
-                        },
-                        "material_name": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "component_id": {
-                          "type": "integer",
-                          "nullable": true,
-                          "description": "The component's id on `/api/v1/components`. Null for a material's adjustments"
-                        },
-                        "component_name": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "category": {
-                          "type": "string",
-                          "nullable": true,
-                          "description": "Name of the adjustment category. Null for an adjustment without one, and for a category that has since been removed."
-                        },
-                        "notes": {
-                          "type": "string",
-                          "nullable": true,
-                          "description": "Null when blank"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "the key is not allowed to change data, or the account is on a trial",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "material not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "a field is missing or not valid, or the Idempotency-Key was already used for a different request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error",
-                    "errors"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "description": "Every problem in one line"
-                    },
-                    "errors": {
-                      "type": "object",
-                      "description": "Messages by field name, e.g. `{\"quantity\": [\"is not a number\"]}`",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "the adjustment this Idempotency-Key added has since been deleted, or a request with the same key is still being saved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "date",
-                  "quantity"
-                ],
-                "properties": {
-                  "date": {
-                    "type": "string",
-                    "format": "date",
-                    "description": "YYYY-MM-DD, a day in the account's time zone (`time_zone` on `GET /api/v1/account`)"
-                  },
-                  "quantity": {
-                    "type": "string",
-                    "description": "Decimal string (a JSON number works too), stock units. Negative to take stock away"
-                  },
-                  "notes": {
-                    "type": "string"
-                  },
-                  "category": {
-                    "type": "string",
-                    "description": "Name of one of your adjustment categories. An unknown name returns 422; it is not created"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/materials/{material_id}/inventory_adjustments/{id}": {
-      "delete": {
-        "summary": "Delete a material's manual adjustment",
-        "tags": [
-          "Inventory adjustments"
-        ],
-        "security": [
-          {
-            "bearer_auth": []
-          }
-        ],
-        "description": "Deletes one of the material's manual adjustments (reason `adjustment`). Starting stock, purchases, manufactures and stocktakes are changed where they were made: deleting one here returns 422 naming its reason, and nothing is deleted.\n\nNeeds an API key created with \"Allow this key to change data\" ticked in Settings > API Keys. Any other key gets 403, and so does an account on a trial.",
-        "parameters": [
-          {
-            "name": "material_id",
-            "in": "path",
-            "required": true,
-            "description": "Material ID",
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "description": "Inventory adjustment ID",
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "deleted"
-          },
-          "403": {
-            "description": "the key is not allowed to change data, or the account is on a trial"
-          },
-          "404": {
-            "description": "material or adjustment not found"
-          },
-          "422": {
-            "description": "the adjustment is not a manual one"
-          }
-        }
       }
     },
     "/api/v1/components/{component_id}/inventory_adjustments": {
@@ -2076,286 +1780,6 @@
             }
           }
         }
-      },
-      "post": {
-        "summary": "Add a manual adjustment to a component",
-        "tags": [
-          "Inventory adjustments"
-        ],
-        "security": [
-          {
-            "bearer_auth": []
-          }
-        ],
-        "description": "Adds a manual adjustment (reason `adjustment`) to the component's stock. A positive `quantity` adds stock and a negative one takes it away. Stock added by an adjustment is costed at zero.\n\nBalances and costs are recalculated in the background, so `balance_after`, `unit_cost` and `costed` in the response can differ on a later read.\n\nTo retry safely after a timeout, send an `Idempotency-Key` header. A repeat with the same key from the same API key within 24 hours returns the first adjustment with 201 and adds nothing. The same key with a different `date`, `quantity`, `notes`, `category` or component returns 422. Without the header, sending the same request twice adds two adjustments.\n\nNeeds an API key created with \"Allow this key to change data\" ticked in Settings > API Keys. Any other key gets 403, and so does an account on a trial.",
-        "parameters": [
-          {
-            "name": "component_id",
-            "in": "path",
-            "required": true,
-            "description": "Component ID",
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "description": "Optional. A string you make up for this adjustment, such as a UUID, up to 255 characters. Keys are kept for 24 hours.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "the new adjustment, as the list returns it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "inventory_adjustment"
-                  ],
-                  "properties": {
-                    "inventory_adjustment": {
-                      "type": "object",
-                      "required": [
-                        "id",
-                        "date",
-                        "reason",
-                        "adjuster",
-                        "quantity",
-                        "balance_after",
-                        "received",
-                        "costed",
-                        "material_id",
-                        "material_name",
-                        "component_id",
-                        "component_name",
-                        "category",
-                        "notes"
-                      ],
-                      "properties": {
-                        "id": {
-                          "type": "integer"
-                        },
-                        "date": {
-                          "type": "string",
-                          "format": "date",
-                          "description": "Day of the inventory adjustment in the account's time zone (`time_zone` on `GET /api/v1/account`). An adjustment stored without a date shows the account's start date."
-                        },
-                        "reason": {
-                          "type": "string",
-                          "enum": [
-                            "starting",
-                            "purchase",
-                            "manufacture",
-                            "adjustment",
-                            "stocktake"
-                          ]
-                        },
-                        "adjuster": {
-                          "type": "object",
-                          "nullable": true,
-                          "description": "The record behind the adjustment: a purchase (its id is an expense id, `GET /api/v1/expenses/{id}`), a manufacture (`GET /api/v1/manufactures/{id}`) or a stocktake (not yet readable through the API). Null for starting stock and manual adjustments. For a component, `manufacture` covers both making it (positive `quantity`) and using it in another manufacture (negative).",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "enum": [
-                                "purchase",
-                                "manufacture",
-                                "stocktake"
-                              ]
-                            },
-                            "id": {
-                              "type": "integer"
-                            }
-                          }
-                        },
-                        "quantity": {
-                          "type": "string",
-                          "description": "Decimal string, stock units. Negative when stock went down"
-                        },
-                        "balance_after": {
-                          "type": "string",
-                          "nullable": true,
-                          "description": "Decimal string. The running balance after this adjustment, as the history tab shows it, counting purchases still on order. Null for materials that are not inventoriable."
-                        },
-                        "received": {
-                          "type": "boolean",
-                          "description": "False only for a purchase still on order"
-                        },
-                        "costed": {
-                          "type": "boolean",
-                          "nullable": true,
-                          "description": "True when the adjustment carries a unit cost. Null for materials that are not inventoriable."
-                        },
-                        "unit_cost": {
-                          "$ref": "#/components/schemas/Money",
-                          "nullable": true,
-                          "description": "Omitted for view-only users. Null for materials that are not inventoriable. For a purchase still on order it is the average cost at that point, not the price on the purchase."
-                        },
-                        "material_id": {
-                          "type": "integer",
-                          "nullable": true,
-                          "description": "Null for a component's adjustments"
-                        },
-                        "material_name": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "component_id": {
-                          "type": "integer",
-                          "nullable": true,
-                          "description": "The component's id on `/api/v1/components`. Null for a material's adjustments"
-                        },
-                        "component_name": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "category": {
-                          "type": "string",
-                          "nullable": true,
-                          "description": "Name of the adjustment category. Null for an adjustment without one, and for a category that has since been removed."
-                        },
-                        "notes": {
-                          "type": "string",
-                          "nullable": true,
-                          "description": "Null when blank"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "component not found, or it has no stock item",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "a field is missing or not valid, or the Idempotency-Key was already used for a different request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error",
-                    "errors"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "description": "Every problem in one line"
-                    },
-                    "errors": {
-                      "type": "object",
-                      "description": "Messages by field name, e.g. `{\"quantity\": [\"is not a number\"]}`",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "the adjustment this Idempotency-Key added has since been deleted, or a request with the same key is still being saved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "date",
-                  "quantity"
-                ],
-                "properties": {
-                  "date": {
-                    "type": "string",
-                    "format": "date",
-                    "description": "YYYY-MM-DD, a day in the account's time zone (`time_zone` on `GET /api/v1/account`)"
-                  },
-                  "quantity": {
-                    "type": "string",
-                    "description": "Decimal string (a JSON number works too), stock units. Negative to take stock away"
-                  },
-                  "notes": {
-                    "type": "string"
-                  },
-                  "category": {
-                    "type": "string",
-                    "description": "Name of one of your adjustment categories. An unknown name returns 422; it is not created"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/components/{component_id}/inventory_adjustments/{id}": {
-      "delete": {
-        "summary": "Delete a component's manual adjustment",
-        "tags": [
-          "Inventory adjustments"
-        ],
-        "security": [
-          {
-            "bearer_auth": []
-          }
-        ],
-        "description": "Deletes one of the component's manual adjustments (reason `adjustment`). Starting stock, purchases, manufactures and stocktakes are changed where they were made: deleting one here returns 422 naming its reason, and nothing is deleted.\n\nNeeds an API key created with \"Allow this key to change data\" ticked in Settings > API Keys. Any other key gets 403, and so does an account on a trial.",
-        "parameters": [
-          {
-            "name": "component_id",
-            "in": "path",
-            "required": true,
-            "description": "Component ID",
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "description": "Inventory adjustment ID",
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "deleted"
-          },
-          "404": {
-            "description": "component or adjustment not found"
-          }
-        }
       }
     },
     "/api/v1/manufactures": {
@@ -2415,7 +1839,7 @@
             "name": "from",
             "in": "query",
             "required": false,
-            "description": "Filter by start date on or after this point. An ISO 8601 date (e.g. 2026-01-01) starts at midnight UTC. For a day in your own time zone, send a time with an offset (e.g. 2026-01-01T00:00:00+10:00), read as that exact instant. A malformed value is ignored, not rejected.",
+            "description": "Filter by start date on or after this ISO 8601 date (e.g. 2026-01-01). A malformed date is ignored, not rejected.",
             "schema": {
               "type": "string"
             }
@@ -2424,7 +1848,7 @@
             "name": "to",
             "in": "query",
             "required": false,
-            "description": "Filter by start date on or before this point. An ISO 8601 date (e.g. 2026-12-31) includes the whole of that day in UTC. A time with an offset (e.g. 2026-12-31T23:59:59+10:00) is that exact instant. A malformed value is ignored, not rejected.",
+            "description": "Filter by start date on or before this ISO 8601 date (e.g. 2026-12-31). A malformed date is ignored, not rejected.",
             "schema": {
               "type": "string"
             }
@@ -2433,7 +1857,7 @@
             "name": "updated_since",
             "in": "query",
             "required": false,
-            "description": "Return only manufactures changed at or after this ISO 8601 timestamp, compared to the whole second (e.g. 2026-06-20T00:00:00Z), newest first. No offset means UTC. A manufacture counts as changed when it or any of its line items change, including a re-cost after a purchase is edited. Renaming a material does not count. Removed manufactures are not reported, so do a full read now and then. A malformed value returns 400, unlike from and to, which are ignored when malformed.",
+            "description": "Return only manufactures changed at or after this ISO 8601 timestamp, compared to the whole second (e.g. 2026-06-20T00:00:00Z; include a time zone), newest first. A manufacture counts as changed when it or any of its line items change, including a re-cost after a purchase is edited. Renaming a material does not count. Removed manufactures are not reported, so do a full read now and then. A malformed value returns 400, unlike from and to, which are ignored when malformed.",
             "schema": {
               "type": "string"
             }
@@ -2924,7 +2348,7 @@
             "name": "updated_since",
             "in": "query",
             "required": false,
-            "description": "Return only materials changed at or after this ISO 8601 timestamp, compared to the whole second (e.g. 2026-06-20T00:00:00Z), newest first. No offset means UTC. A material counts as changed when its details, stock count, cost or on-order quantity change. Renaming a category or unit of measure does not count. Pass state=all to include archived materials. Removed materials are not reported, so do a full read now and then. A malformed value returns 400.",
+            "description": "Return only materials changed at or after this ISO 8601 timestamp, compared to the whole second (e.g. 2026-06-20T00:00:00Z; include a time zone), newest first. A material counts as changed when its details, stock count, cost or on-order quantity change. Renaming a category or unit of measure does not count. Pass state=all to include archived materials. Removed materials are not reported, so do a full read now and then. A malformed value returns 400.",
             "schema": {
               "type": "string"
             }
@@ -3696,7 +3120,7 @@
             "name": "updated_since",
             "in": "query",
             "required": false,
-            "description": "Return only products changed at or after this ISO 8601 timestamp, compared to the whole second (e.g. 2026-06-20T00:00:00Z), newest first. No offset means UTC. A product counts as changed when its details, stock counts or variations change (a variation's details or stock counts, or a variation being added or removed). Renaming a category, or a variation's attribute label or value, does not count. Pass state=all to include archived products. Removed products are not reported, so do a full read now and then. A malformed value returns 400.",
+            "description": "Return only products changed at or after this ISO 8601 timestamp, compared to the whole second (e.g. 2026-06-20T00:00:00Z; include a time zone), newest first. A product counts as changed when its details, stock counts or variations change (a variation's details or stock counts, or a variation being added or removed). Renaming a category, or a variation's attribute label or value, does not count. Pass state=all to include archived products. Removed products are not reported, so do a full read now and then. A malformed value returns 400.",
             "schema": {
               "type": "string"
             }
@@ -4153,7 +3577,7 @@
             "name": "updated_since",
             "in": "query",
             "required": false,
-            "description": "Filter by last-modified on or after this ISO 8601 timestamp (e.g. 2026-06-20T00:00:00Z). No offset means UTC. A recipe counts as modified when it or any of its ingredients changed. A malformed value returns 400.",
+            "description": "Filter by last-modified on or after this ISO 8601 timestamp (e.g. 2026-06-20T00:00:00Z). A recipe counts as modified when it or any of its ingredients changed. A malformed value returns 400.",
             "schema": {
               "type": "string"
             }
