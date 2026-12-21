@@ -20,8 +20,9 @@ re-sync.
 ## Content rules
 
 - Guides in `src/content/docs/` describe only **shipped** behavior — no placeholders,
-  no "will be documented later", no planned-endpoint pages. The API is read-only during
-  the current beta (all endpoints GET); write endpoints are Phase B and not yet built.
+  no "will be documented later", no planned-endpoint pages. The API reads every
+  resource and writes some of them (the non-GET operations in `openapi.json`); writes
+  need a key with `allow_writes` (`require_write_key!` in the base controller).
 - Verify claims against the code, not memory: auth in
   `app/controllers/concerns/api/api_key_authentication.rb`, limits in
   `config/initializers/rack_attack.rb` (1,000/min per key, 20/min per IP), pagination and

@@ -7,7 +7,7 @@ The Stocksmith API is built to be consumed by automation and AI agents.
 
 ## MCP server
 
-Stocksmith exposes the same read-only capabilities as a hosted
+Stocksmith exposes the API's read endpoints as a hosted
 [MCP](https://modelcontextprotocol.io) server using the Streamable HTTP transport:
 
 ```

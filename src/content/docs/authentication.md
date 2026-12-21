@@ -33,3 +33,12 @@ revoked key returns `401` with `Invalid or revoked API key`.
 API keys act on behalf of the user that created them, and that user's permissions carry
 through to the API: **view-only** users receive responses with financial fields (costs,
 prices) omitted.
+
+## Keys that can change data
+
+A new key can read data but not change it. To let a key change data, tick **Allow this
+key to change data** when creating it, or choose **Allow changes to data** in the key's
+menu in **Settings → API Keys**. Any other key gets `403` on a request that changes data.
+
+A key created by a **view-only** user can never change data: those requests return `403`
+whatever the key's setting.
