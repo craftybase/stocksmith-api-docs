@@ -3,7 +3,7 @@
   "info": {
     "title": "Stocksmith API",
     "version": "v1",
-    "description": "REST API for reading materials, products, components, recipes, manufactures, expenses, orders and inventory adjustments, and for adding and deleting manual inventory adjustments. Times are in UTC, and every timestamp in a response ends in Z. The one exception is inventory adjustments: their dates and their from and to filters are days in the account's time zone."
+    "description": "REST API for reading materials, products, components, recipes, manufactures, expenses, orders and inventory adjustments, for creating and updating materials and orders, for creating expenses, for creating, updating and deleting manufactures, and for adding and deleting manual inventory adjustments. Times are in UTC, and every timestamp in a response ends in Z. Two exceptions are days in the account's time zone: inventory adjustment dates with their from and to filters, and a material's `last_stocktake_at` or an order's, a manufacture's or an expense's dates sent as a date with no time."
   },
   "servers": [
     {
@@ -897,6 +897,304 @@
             }
           }
         }
+      },
+      "post": {
+        "summary": "Create an expense",
+        "tags": [
+          "Expenses"
+        ],
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "description": "Creates a purchase with its lines and returns it as GET returns it. Each line is a material (`material_id`, filed under your Materials category) or any other cost (`category_id`, one of your other purchase categories). Totals are worked out from the lines, shipping, tax and discount; totals sent are ignored. Amounts are in the account's currency. A received material line adds to the material's stock on hand, an unreceived one to its stock on order; the material's stock updates a few seconds after the response. Each request creates a new purchase, so a request retried after a timeout can create it, and its stock, twice: check with GET /api/v1/expenses before retrying. A purchase whose lines are all materials is sent to QuickBooks when purchase export is set up. Requires financial access (view_material_costs permission) and an API key allowed to change data: tick \"Allow this key to change data\" when creating it, or choose \"Allow changes to data\" in its menu in Settings > API Keys. Any other key gets 403.",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "the new expense",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "expense"
+                  ],
+                  "properties": {
+                    "expense": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "paid",
+                        "received",
+                        "received_status",
+                        "line_items",
+                        "created_at",
+                        "updated_at"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "code": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "purchased_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "estimated_arrival_at": {
+                          "type": "string",
+                          "format": "date",
+                          "nullable": true
+                        },
+                        "supplier_id": {
+                          "type": "integer",
+                          "nullable": true,
+                          "description": "ID of the supplier contact"
+                        },
+                        "supplier_name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "paid": {
+                          "type": "boolean"
+                        },
+                        "received": {
+                          "type": "boolean"
+                        },
+                        "received_status": {
+                          "type": "string",
+                          "enum": [
+                            "received",
+                            "partial",
+                            "outstanding"
+                          ],
+                          "description": "Line-item receipt rollup: all lines received, some received, or none received. \"received\" for a purchase with zero line items."
+                        },
+                        "notes": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "amount": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Grand total"
+                        },
+                        "item_total": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Sum of line item totals"
+                        },
+                        "tax": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true
+                        },
+                        "shipping": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true
+                        },
+                        "discount": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true
+                        },
+                        "line_items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "material_id": {
+                                "type": "integer",
+                                "nullable": true,
+                                "description": "ID of the material on this line"
+                              },
+                              "material_name": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "material_expense": {
+                                "type": "boolean",
+                                "description": "True when this line is a material purchase"
+                              },
+                              "received": {
+                                "type": "boolean",
+                                "description": "True when this line has been received"
+                              },
+                              "category_id": {
+                                "type": "integer",
+                                "nullable": true
+                              },
+                              "category_name": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "quantity": {
+                                "type": "string",
+                                "description": "Decimal string"
+                              },
+                              "unit_price": {
+                                "$ref": "#/components/schemas/Money",
+                                "nullable": true
+                              },
+                              "total_price": {
+                                "$ref": "#/components/schemas/Money",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updated_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "the key is not allowed to change data, or the user lacks financial access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a field is missing or invalid; nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "errors"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Every problem in one line"
+                    },
+                    "errors": {
+                      "type": "object",
+                      "description": "Messages by field name. A line's own problem is keyed by its place in the list, e.g. `{\"line_items[0].material_id\": [\"is not one of your materials\"]}`",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "purchased_at",
+                  "line_items"
+                ],
+                "properties": {
+                  "purchased_at": {
+                    "type": "string",
+                    "description": "An ISO 8601 date (the start of that day in your time zone) or a time with a zone"
+                  },
+                  "estimated_arrival_at": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "supplier_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "One of your suppliers"
+                  },
+                  "code": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Purchase number. Left out, one is assigned"
+                  },
+                  "notes": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "paid": {
+                    "type": "boolean",
+                    "description": "Default true"
+                  },
+                  "tax": {
+                    "type": "string",
+                    "description": "Decimal, 0 or more. Default 0"
+                  },
+                  "shipping": {
+                    "type": "string",
+                    "description": "Decimal, 0 or more. Default 0"
+                  },
+                  "discount": {
+                    "type": "string",
+                    "description": "Decimal, 0 or more and no more than the lines, shipping and tax together. Default 0"
+                  },
+                  "line_items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "quantity",
+                        "unit_price"
+                      ],
+                      "properties": {
+                        "material_id": {
+                          "type": "integer",
+                          "description": "One of your active materials. Send this or category_id, not both"
+                        },
+                        "category_id": {
+                          "type": "integer",
+                          "description": "One of your purchase categories other than Materials, for any other cost"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "description": "Decimal, more than 0"
+                        },
+                        "unit_price": {
+                          "type": "string",
+                          "description": "Decimal, 0 or more"
+                        },
+                        "received": {
+                          "type": "boolean",
+                          "description": "Material lines only: false counts the quantity as on order. Default true"
+                        },
+                        "lot_number": {
+                          "type": "string",
+                          "description": "Material lines only"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/expenses/{id}": {
@@ -1560,7 +1858,7 @@
             "bearer_auth": []
           }
         ],
-        "description": "Adds a manual adjustment (reason `adjustment`) to the material's stock. A positive `quantity` adds stock and a negative one takes it away. Stock added by an adjustment is costed at zero.\n\nBalances and costs are recalculated in the background, so `balance_after`, `unit_cost` and `costed` in the response can differ on a later read.\n\nTo retry safely after a timeout, send an `Idempotency-Key` header. A repeat with the same key from the same API key within 24 hours returns the first adjustment with 201 and adds nothing. The same key with a different `date`, `quantity`, `notes`, `category` or material returns 422. Without the header, sending the same request twice adds two adjustments.\n\nNeeds an API key created with \"Allow this key to change data\" ticked in Settings > API Keys. Any other key gets 403, and so does an account on a trial.",
+        "description": "Adds a manual adjustment (reason `adjustment`) to the material's stock. A positive `quantity` adds stock and a negative one takes it away. Stock added by an adjustment is costed at zero.\n\nBalances and costs are recalculated in the background, so `balance_after`, `unit_cost` and `costed` in the response can differ on a later read.\n\nTo retry safely after a timeout, send an `Idempotency-Key` header. A repeat with the same key from the same API key within 24 hours returns the first adjustment with 201 and adds nothing. The same key with a different `date`, `quantity`, `notes`, `category` or material returns 422. Without the header, sending the same request twice adds two adjustments.\n\nNeeds an API key allowed to change data: tick \"Allow this key to change data\" when creating it, or choose \"Allow changes to data\" in its menu in Settings > API Keys. Any other key gets 403.",
         "parameters": [
           {
             "name": "material_id",
@@ -1706,7 +2004,7 @@
             }
           },
           "403": {
-            "description": "the key is not allowed to change data, or the account is on a trial",
+            "description": "the key is not allowed to change data",
             "content": {
               "application/json": {
                 "schema": {
@@ -1810,7 +2108,7 @@
             "bearer_auth": []
           }
         ],
-        "description": "Deletes one of the material's manual adjustments (reason `adjustment`). Starting stock, purchases, manufactures and stocktakes are changed where they were made: deleting one here returns 422 naming its reason, and nothing is deleted.\n\nNeeds an API key created with \"Allow this key to change data\" ticked in Settings > API Keys. Any other key gets 403, and so does an account on a trial.",
+        "description": "Deletes one of the material's manual adjustments (reason `adjustment`). Starting stock, purchases, manufactures and stocktakes are changed where they were made: deleting one here returns 422 naming its reason, and nothing is deleted.\n\nNeeds an API key allowed to change data: tick \"Allow this key to change data\" when creating it, or choose \"Allow changes to data\" in its menu in Settings > API Keys. Any other key gets 403.",
         "parameters": [
           {
             "name": "material_id",
@@ -1836,7 +2134,7 @@
             "description": "deleted"
           },
           "403": {
-            "description": "the key is not allowed to change data, or the account is on a trial"
+            "description": "the key is not allowed to change data"
           },
           "404": {
             "description": "material or adjustment not found"
@@ -2087,7 +2385,7 @@
             "bearer_auth": []
           }
         ],
-        "description": "Adds a manual adjustment (reason `adjustment`) to the component's stock. A positive `quantity` adds stock and a negative one takes it away. Stock added by an adjustment is costed at zero.\n\nBalances and costs are recalculated in the background, so `balance_after`, `unit_cost` and `costed` in the response can differ on a later read.\n\nTo retry safely after a timeout, send an `Idempotency-Key` header. A repeat with the same key from the same API key within 24 hours returns the first adjustment with 201 and adds nothing. The same key with a different `date`, `quantity`, `notes`, `category` or component returns 422. Without the header, sending the same request twice adds two adjustments.\n\nNeeds an API key created with \"Allow this key to change data\" ticked in Settings > API Keys. Any other key gets 403, and so does an account on a trial.",
+        "description": "Adds a manual adjustment (reason `adjustment`) to the component's stock. A positive `quantity` adds stock and a negative one takes it away. Stock added by an adjustment is costed at zero.\n\nBalances and costs are recalculated in the background, so `balance_after`, `unit_cost` and `costed` in the response can differ on a later read.\n\nTo retry safely after a timeout, send an `Idempotency-Key` header. A repeat with the same key from the same API key within 24 hours returns the first adjustment with 201 and adds nothing. The same key with a different `date`, `quantity`, `notes`, `category` or component returns 422. Without the header, sending the same request twice adds two adjustments.\n\nNeeds an API key allowed to change data: tick \"Allow this key to change data\" when creating it, or choose \"Allow changes to data\" in its menu in Settings > API Keys. Any other key gets 403.",
         "parameters": [
           {
             "name": "component_id",
@@ -2327,7 +2625,7 @@
             "bearer_auth": []
           }
         ],
-        "description": "Deletes one of the component's manual adjustments (reason `adjustment`). Starting stock, purchases, manufactures and stocktakes are changed where they were made: deleting one here returns 422 naming its reason, and nothing is deleted.\n\nNeeds an API key created with \"Allow this key to change data\" ticked in Settings > API Keys. Any other key gets 403, and so does an account on a trial.",
+        "description": "Deletes one of the component's manual adjustments (reason `adjustment`). Starting stock, purchases, manufactures and stocktakes are changed where they were made: deleting one here returns 422 naming its reason, and nothing is deleted.\n\nNeeds an API key allowed to change data: tick \"Allow this key to change data\" when creating it, or choose \"Allow changes to data\" in its menu in Settings > API Keys. Any other key gets 403.",
         "parameters": [
           {
             "name": "component_id",
@@ -2634,6 +2932,326 @@
             }
           }
         }
+      },
+      "post": {
+        "summary": "Create a manufacture",
+        "tags": [
+          "Manufactures"
+        ],
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "description": "Records production made outside Stocksmith. Lines are taken as sent: none are filled in from the recipe. A completed manufacture deducts its materials, adds to the product's stock and is costed the same way as one added in Stocksmith. A completed manufacture of a component adds a lot to the component's material, coded with `batch_code` and dated `completed_at`; a product gets no lot. Changing `batch_code` or `completed_at` later adds another lot and leaves the old one, and deleting the manufacture leaves its lot too. Two manufactures may share a `batch_code`. Needs an API key allowed to change data: tick \"Allow this key to change data\" when creating it, or choose \"Allow changes to data\" in its menu in Settings > API Keys. Any other key gets 403.",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "the new manufacture",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "manufacture"
+                  ],
+                  "properties": {
+                    "manufacture": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "product_id",
+                        "production_status",
+                        "quantity",
+                        "actual_quantity",
+                        "costed",
+                        "line_items",
+                        "created_at",
+                        "updated_at"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "product_id": {
+                          "type": "integer",
+                          "description": "ID of the associated product"
+                        },
+                        "variation_id": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "batch_code": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "production_status": {
+                          "type": "string",
+                          "enum": [
+                            "not_started",
+                            "work_in_progress",
+                            "completed"
+                          ]
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "description": "Planned quantity (decimal string)"
+                        },
+                        "actual_quantity": {
+                          "type": "string",
+                          "description": "Actual completed quantity (decimal string)"
+                        },
+                        "minutes_worked": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "notes": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "start_date": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "completed_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "deadline_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "expiry_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "line_items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "material_id": {
+                                "type": "integer",
+                                "nullable": true,
+                                "description": "ID of the consumed material"
+                              },
+                              "name": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "Material name"
+                              },
+                              "sku": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "unit_measure": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "quantity": {
+                                "type": "string",
+                                "description": "Decimal string"
+                              },
+                              "lot_number": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "unit_price": {
+                                "$ref": "#/components/schemas/Money",
+                                "nullable": true,
+                                "description": "Omitted for view-only users."
+                              },
+                              "actual_unit_price": {
+                                "$ref": "#/components/schemas/Money",
+                                "nullable": true,
+                                "description": "Omitted for view-only users."
+                              },
+                              "created_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "updated_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        },
+                        "costed": {
+                          "type": "boolean",
+                          "description": "True when the manufacture carries a materials cost, false when its materials cost is zero. Does not depend on production status: the app shows its uncosted warning only on completed manufactures."
+                        },
+                        "total_materials_cost": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Omitted for view-only users."
+                        },
+                        "total_labour_cost": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Omitted for view-only users."
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updated_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "the key is not allowed to change data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a field is missing or invalid; nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "errors"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Every problem in one line"
+                    },
+                    "errors": {
+                      "type": "object",
+                      "description": "Messages by field name. A line's fields are named by their place in `line_items`, e.g. `{\"line_items[0].lot_number\": [\"is not one of material 12's active lots\"]}`",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "product_id",
+                  "quantity"
+                ],
+                "properties": {
+                  "product_id": {
+                    "type": "integer",
+                    "description": "ID of one of your products or components. Required on create"
+                  },
+                  "variation_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "ID of one of the product's variations. The product's default variation when left out on create, when null, or when the manufacture moves to another product without one"
+                  },
+                  "quantity": {
+                    "type": "string",
+                    "description": "Decimal, more than 0: the number of batches. Required on create"
+                  },
+                  "actual_quantity": {
+                    "type": "string",
+                    "description": "Decimal, 0 or more: how many were made, which is what the product's stock goes up by, so 0 adds none. When it becomes completed without one, `quantity` times the recipe's batch quantity"
+                  },
+                  "production_status": {
+                    "type": "string",
+                    "enum": [
+                      "not_started",
+                      "work_in_progress",
+                      "completed"
+                    ],
+                    "description": "Your account's default status for new manufactures when left out on create. A completed manufacture can't move back. On a plan without production statuses every manufacture is completed, and any other value returns 422"
+                  },
+                  "start_date": {
+                    "type": "string",
+                    "description": "Start date. Today when left out on create; can't be cleared. ISO 8601 date, read as the start of that day in the account's time zone, or a time with a zone"
+                  },
+                  "completed_at": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Completion date. Today when a manufacture becomes completed without one. ISO 8601 date, read as the start of that day in the account's time zone, or a time with a zone"
+                  },
+                  "deadline_at": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Deadline. null clears it. ISO 8601 date, read as the start of that day in the account's time zone, or a time with a zone"
+                  },
+                  "expiry_at": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Expiry date of what was made. null clears it. ISO 8601 date, read as the start of that day in the account's time zone, or a time with a zone"
+                  },
+                  "batch_code": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Up to 255 characters. Generated when left out on create. A completed manufacture of a component adds a lot to the component's material, coded with `batch_code` and dated `completed_at`; a product gets no lot. Changing `batch_code` or `completed_at` later adds another lot and leaves the old one, and deleting the manufacture leaves its lot too. Two manufactures may share a `batch_code`."
+                  },
+                  "minutes_worked": {
+                    "type": "integer",
+                    "description": "Whole minutes, 0 or more and less than 10,000,000. On create, the recipe's minutes times `quantity` when left out, and 422 if that comes to 10,000,000 or more. A completed manufacture whose labour cost would be more than 9,999,999.99999, or whose component lines' minutes would be more than 2,147,483,647, returns 422"
+                  },
+                  "notes": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "line_items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "material_id",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "material_id": {
+                          "type": "integer",
+                          "description": "ID of one of your materials. Required on a new line"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "description": "Decimal, 0 or more. Required on a new line"
+                        },
+                        "lot_number": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Code of one of the material's lots, matched whatever its case. A new line, or one moved to another material, takes active lots only; a line keeping its material may keep an archived one. A line moved to another material without one loses its lot. null or blank clears it. No lot is created: an unknown code returns 422"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/manufactures/{id}": {
@@ -2828,6 +3446,394 @@
           },
           "401": {
             "description": "missing or invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "manufacture not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update a manufacture",
+        "tags": [
+          "Manufactures"
+        ],
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "description": "Changes only the fields sent; PUT works the same. In `line_items`, an entry with an `id` changes that line, or removes it with `\"_destroy\": true`; one without an `id` adds a line; lines left out stay as they are. Everything can change on a completed manufacture, which is re-costed and whose stock follows the change, except `production_status`, which can't move back from completed. A completed manufacture of a component adds a lot to the component's material, coded with `batch_code` and dated `completed_at`; a product gets no lot. Changing `batch_code` or `completed_at` later adds another lot and leaves the old one, and deleting the manufacture leaves its lot too. Two manufactures may share a `batch_code`. Needs an API key allowed to change data: tick \"Allow this key to change data\" when creating it, or choose \"Allow changes to data\" in its menu in Settings > API Keys. Any other key gets 403.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Manufacture ID",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the updated manufacture",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "manufacture"
+                  ],
+                  "properties": {
+                    "manufacture": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "product_id",
+                        "production_status",
+                        "quantity",
+                        "actual_quantity",
+                        "costed",
+                        "line_items",
+                        "created_at",
+                        "updated_at"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "product_id": {
+                          "type": "integer",
+                          "description": "ID of the associated product"
+                        },
+                        "variation_id": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "batch_code": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "production_status": {
+                          "type": "string",
+                          "enum": [
+                            "not_started",
+                            "work_in_progress",
+                            "completed"
+                          ]
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "description": "Planned quantity (decimal string)"
+                        },
+                        "actual_quantity": {
+                          "type": "string",
+                          "description": "Actual completed quantity (decimal string)"
+                        },
+                        "minutes_worked": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "notes": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "start_date": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "completed_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "deadline_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "expiry_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "line_items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "material_id": {
+                                "type": "integer",
+                                "nullable": true,
+                                "description": "ID of the consumed material"
+                              },
+                              "name": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "Material name"
+                              },
+                              "sku": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "unit_measure": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "quantity": {
+                                "type": "string",
+                                "description": "Decimal string"
+                              },
+                              "lot_number": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "unit_price": {
+                                "$ref": "#/components/schemas/Money",
+                                "nullable": true,
+                                "description": "Omitted for view-only users."
+                              },
+                              "actual_unit_price": {
+                                "$ref": "#/components/schemas/Money",
+                                "nullable": true,
+                                "description": "Omitted for view-only users."
+                              },
+                              "created_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "updated_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        },
+                        "costed": {
+                          "type": "boolean",
+                          "description": "True when the manufacture carries a materials cost, false when its materials cost is zero. Does not depend on production status: the app shows its uncosted warning only on completed manufactures."
+                        },
+                        "total_materials_cost": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Omitted for view-only users."
+                        },
+                        "total_labour_cost": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Omitted for view-only users."
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updated_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "the key is not allowed to change data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "manufacture not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a field is invalid, or a completed manufacture would move back; nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "errors"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Every problem in one line"
+                    },
+                    "errors": {
+                      "type": "object",
+                      "description": "Messages by field name. A line's fields are named by their place in `line_items`, e.g. `{\"line_items[0].lot_number\": [\"is not one of material 12's active lots\"]}`",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "product_id": {
+                    "type": "integer",
+                    "description": "ID of one of your products or components. Required on create"
+                  },
+                  "variation_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "ID of one of the product's variations. The product's default variation when left out on create, when null, or when the manufacture moves to another product without one"
+                  },
+                  "quantity": {
+                    "type": "string",
+                    "description": "Decimal, more than 0: the number of batches. Required on create"
+                  },
+                  "actual_quantity": {
+                    "type": "string",
+                    "description": "Decimal, 0 or more: how many were made, which is what the product's stock goes up by, so 0 adds none. When it becomes completed without one, `quantity` times the recipe's batch quantity"
+                  },
+                  "production_status": {
+                    "type": "string",
+                    "enum": [
+                      "not_started",
+                      "work_in_progress",
+                      "completed"
+                    ],
+                    "description": "Your account's default status for new manufactures when left out on create. A completed manufacture can't move back. On a plan without production statuses every manufacture is completed, and any other value returns 422"
+                  },
+                  "start_date": {
+                    "type": "string",
+                    "description": "Start date. Today when left out on create; can't be cleared. ISO 8601 date, read as the start of that day in the account's time zone, or a time with a zone"
+                  },
+                  "completed_at": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Completion date. Today when a manufacture becomes completed without one. ISO 8601 date, read as the start of that day in the account's time zone, or a time with a zone"
+                  },
+                  "deadline_at": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Deadline. null clears it. ISO 8601 date, read as the start of that day in the account's time zone, or a time with a zone"
+                  },
+                  "expiry_at": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Expiry date of what was made. null clears it. ISO 8601 date, read as the start of that day in the account's time zone, or a time with a zone"
+                  },
+                  "batch_code": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Up to 255 characters. Generated when left out on create. A completed manufacture of a component adds a lot to the component's material, coded with `batch_code` and dated `completed_at`; a product gets no lot. Changing `batch_code` or `completed_at` later adds another lot and leaves the old one, and deleting the manufacture leaves its lot too. Two manufactures may share a `batch_code`."
+                  },
+                  "minutes_worked": {
+                    "type": "integer",
+                    "description": "Whole minutes, 0 or more and less than 10,000,000. On create, the recipe's minutes times `quantity` when left out, and 422 if that comes to 10,000,000 or more. A completed manufacture whose labour cost would be more than 9,999,999.99999, or whose component lines' minutes would be more than 2,147,483,647, returns 422"
+                  },
+                  "notes": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "line_items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "material_id": {
+                          "type": "integer",
+                          "description": "ID of one of your materials. Required on a new line"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "description": "Decimal, 0 or more. Required on a new line"
+                        },
+                        "lot_number": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Code of one of the material's lots, matched whatever its case. A new line, or one moved to another material, takes active lots only; a line keeping its material may keep an archived one. A line moved to another material without one loses its lot. null or blank clears it. No lot is created: an unknown code returns 422"
+                        },
+                        "id": {
+                          "type": "integer",
+                          "description": "The line to change. Leave out to add a line"
+                        },
+                        "_destroy": {
+                          "type": "boolean",
+                          "description": "true removes the line"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a manufacture",
+        "tags": [
+          "Manufactures"
+        ],
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "description": "Deletes the manufacture and its lines. Material and product stock and costs go back to what they were before it. A component's lot made from it stays. Needs an API key allowed to change data: tick \"Allow this key to change data\" when creating it, or choose \"Allow changes to data\" in its menu in Settings > API Keys. Any other key gets 403.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Manufacture ID",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "deleted"
+          },
+          "403": {
+            "description": "the key is not allowed to change data",
             "content": {
               "application/json": {
                 "schema": {
@@ -3063,6 +4069,262 @@
             }
           }
         }
+      },
+      "post": {
+        "summary": "Create a material",
+        "tags": [
+          "Materials"
+        ],
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "description": "Creates a material with the fields of the materials CSV import. `starting_quantity` and `starting_unit_cost` write its opening stock and cost. Needs an API key allowed to change data: tick \"Allow this key to change data\" when creating it, or choose \"Allow changes to data\" in its menu in Settings > API Keys. Any other key gets 403.",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "the new material",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "material"
+                  ],
+                  "properties": {
+                    "material": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "name",
+                        "stock_on_hand",
+                        "committed_stock",
+                        "available_stock",
+                        "reorder_level",
+                        "on_order",
+                        "state",
+                        "created_at",
+                        "updated_at"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "sku": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "unit_measure": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Unit of measure name, e.g. 'grams'"
+                        },
+                        "category": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "stock_on_hand": {
+                          "type": "string",
+                          "description": "Decimal string"
+                        },
+                        "committed_stock": {
+                          "type": "string",
+                          "description": "Decimal string (always '0' for materials)"
+                        },
+                        "available_stock": {
+                          "type": "string",
+                          "description": "Decimal string"
+                        },
+                        "reorder_level": {
+                          "type": "string",
+                          "description": "Decimal string"
+                        },
+                        "on_order": {
+                          "type": "string",
+                          "description": "Decimal string, stock units (not purchase units)"
+                        },
+                        "preferred_vendor_id": {
+                          "type": "integer",
+                          "nullable": true,
+                          "description": "Preferred vendor's contact ID"
+                        },
+                        "preferred_vendor_name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "purchase_unit": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Unit the material is bought in. The tracking unit (unit_measure) when no separate purchase unit is set"
+                        },
+                        "purchase_to_tracking_conversion": {
+                          "type": "string",
+                          "description": "Decimal string: tracking units in one purchase unit. '1.0' when no separate purchase unit is set, even when the CSV export shows another stored value"
+                        },
+                        "last_stocktake_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "archived"
+                          ]
+                        },
+                        "unit_cost": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Omitted for view-only users."
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updated_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "the key is not allowed to change data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a field is missing or invalid; nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "errors"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Every problem in one line"
+                    },
+                    "errors": {
+                      "type": "object",
+                      "description": "Messages by field name, e.g. `{\"sku\": [\"is already used by another material\"]}`",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Required on create"
+                  },
+                  "sku": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Must not already be used by another of your materials"
+                  },
+                  "description": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Not returned by reads"
+                  },
+                  "unit_measure": {
+                    "type": "string",
+                    "description": "Tracking unit name. A new name adds the unit to your account; `each` means `item`. Defaults to `item` on create"
+                  },
+                  "purchase_unit": {
+                    "type": "string",
+                    "description": "Unit the material is bought in, by name, added to your account when new. Defaults to `unit_measure` on create"
+                  },
+                  "purchase_to_tracking_conversion": {
+                    "type": "string",
+                    "description": "Decimal greater than 0: tracking units in one purchase unit. Set to 1 when the two units are the same. When a unit is sent without it, units that convert (kg and g) get their own; otherwise the stored value stays"
+                  },
+                  "reorder_level": {
+                    "type": "string",
+                    "description": "Decimal. The low stock limit"
+                  },
+                  "bin_zone": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Not returned by reads"
+                  },
+                  "bin_section": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Not returned by reads"
+                  },
+                  "bin_position": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Not returned by reads"
+                  },
+                  "category": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Category name, added to your account when new"
+                  },
+                  "preferred_vendor_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "One of your vendor contacts. Any other id returns 422"
+                  },
+                  "preferred_vendor_name": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Vendor name, added to your vendors when new. Ignored when `preferred_vendor_id` is sent"
+                  },
+                  "vendor_code": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The vendor's code. Not returned by reads"
+                  },
+                  "starting_quantity": {
+                    "type": "string",
+                    "description": "Decimal. Opening stock, in the tracking unit"
+                  },
+                  "starting_unit_cost": {
+                    "type": "string",
+                    "description": "Decimal, 0 or more. Opening cost of one unit"
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/materials/{id}": {
@@ -3218,6 +4480,276 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update a material",
+        "tags": [
+          "Materials"
+        ],
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "description": "Changes only the fields sent; PUT works the same. Stock moves through inventory adjustments (`POST /api/v1/materials/{id}/inventory_adjustments`) and cost follows purchases and the starting adjustment, so stock or cost sent here returns 422. Needs an API key allowed to change data: tick \"Allow this key to change data\" when creating it, or choose \"Allow changes to data\" in its menu in Settings > API Keys. Any other key gets 403.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Material ID",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the updated material",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "material"
+                  ],
+                  "properties": {
+                    "material": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "name",
+                        "stock_on_hand",
+                        "committed_stock",
+                        "available_stock",
+                        "reorder_level",
+                        "on_order",
+                        "state",
+                        "created_at",
+                        "updated_at"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "sku": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "unit_measure": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Unit of measure name, e.g. 'grams'"
+                        },
+                        "category": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "stock_on_hand": {
+                          "type": "string",
+                          "description": "Decimal string"
+                        },
+                        "committed_stock": {
+                          "type": "string",
+                          "description": "Decimal string (always '0' for materials)"
+                        },
+                        "available_stock": {
+                          "type": "string",
+                          "description": "Decimal string"
+                        },
+                        "reorder_level": {
+                          "type": "string",
+                          "description": "Decimal string"
+                        },
+                        "on_order": {
+                          "type": "string",
+                          "description": "Decimal string, stock units (not purchase units)"
+                        },
+                        "preferred_vendor_id": {
+                          "type": "integer",
+                          "nullable": true,
+                          "description": "Preferred vendor's contact ID"
+                        },
+                        "preferred_vendor_name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "purchase_unit": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Unit the material is bought in. The tracking unit (unit_measure) when no separate purchase unit is set"
+                        },
+                        "purchase_to_tracking_conversion": {
+                          "type": "string",
+                          "description": "Decimal string: tracking units in one purchase unit. '1.0' when no separate purchase unit is set, even when the CSV export shows another stored value"
+                        },
+                        "last_stocktake_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "archived"
+                          ]
+                        },
+                        "unit_cost": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Omitted for view-only users."
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updated_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "the key is not allowed to change data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "material not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a field is invalid, or stock or cost was sent; nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "errors"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Every problem in one line"
+                    },
+                    "errors": {
+                      "type": "object",
+                      "description": "Messages by field name, e.g. `{\"sku\": [\"is already used by another material\"]}`",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Required on create"
+                  },
+                  "sku": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Must not already be used by another of your materials"
+                  },
+                  "description": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Not returned by reads"
+                  },
+                  "unit_measure": {
+                    "type": "string",
+                    "description": "Tracking unit name. A new name adds the unit to your account; `each` means `item`. Defaults to `item` on create"
+                  },
+                  "purchase_unit": {
+                    "type": "string",
+                    "description": "Unit the material is bought in, by name, added to your account when new. Defaults to `unit_measure` on create"
+                  },
+                  "purchase_to_tracking_conversion": {
+                    "type": "string",
+                    "description": "Decimal greater than 0: tracking units in one purchase unit. Set to 1 when the two units are the same. When a unit is sent without it, units that convert (kg and g) get their own; otherwise the stored value stays"
+                  },
+                  "reorder_level": {
+                    "type": "string",
+                    "description": "Decimal. The low stock limit"
+                  },
+                  "bin_zone": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Not returned by reads"
+                  },
+                  "bin_section": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Not returned by reads"
+                  },
+                  "bin_position": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Not returned by reads"
+                  },
+                  "category": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Category name, added to your account when new"
+                  },
+                  "preferred_vendor_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "One of your vendor contacts. Any other id returns 422"
+                  },
+                  "preferred_vendor_name": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Vendor name, added to your vendors when new. Ignored when `preferred_vendor_id` is sent"
+                  },
+                  "vendor_code": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The vendor's code. Not returned by reads"
+                  },
+                  "last_stocktake_at": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "ISO 8601 date, read as the start of that day in the account's time zone (`time_zone` on `GET /api/v1/account`), or a time with a zone. null clears it"
+                  }
                 }
               }
             }
@@ -3408,6 +4940,286 @@
             }
           }
         }
+      },
+      "post": {
+        "summary": "Create an order",
+        "tags": [
+          "Orders"
+        ],
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "description": "Records a sale from a system Stocksmith does not connect to. The order deducts finished stock the same way an order added in Stocksmith does. Send at least one line. The delivery address, sales channel and seller message can be changed in Stocksmith only: `address_id`, `shop_id` or `seller_message` returns 422. Needs an API key allowed to change data: tick \"Allow this key to change data\" when creating it, or choose \"Allow changes to data\" in its menu in Settings > API Keys. Any other key gets 403.",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "the new order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "order"
+                  ],
+                  "properties": {
+                    "order": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "status",
+                        "costed",
+                        "line_items"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "ordered_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true,
+                          "description": "Order date"
+                        },
+                        "shipped_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "unshipped",
+                            "shipped",
+                            "cancelled"
+                          ]
+                        },
+                        "sales_channel": {
+                          "type": "object",
+                          "nullable": true,
+                          "description": "The shop the order came from, or null for a manual order.",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "provider": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "e.g. etsy, shopify, amazon"
+                            }
+                          }
+                        },
+                        "costed": {
+                          "type": "boolean",
+                          "description": "True when every active line has a make cost, shipped or not. An order with no active lines is costed. The app shows its uncosted warning only on shipped orders that are not cancelled."
+                        },
+                        "line_items": {
+                          "type": "array",
+                          "description": "Active lines only: cancelled lines are left out.",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "product_id",
+                              "quantity",
+                              "costed"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "product_id": {
+                                "type": "integer",
+                                "description": "ID of the product sold"
+                              },
+                              "variation_id": {
+                                "type": "integer",
+                                "nullable": true
+                              },
+                              "quantity": {
+                                "type": "string",
+                                "description": "Decimal string"
+                              },
+                              "costed": {
+                                "type": "boolean",
+                                "description": "False when the line's make cost is zero."
+                              },
+                              "manufacture_id": {
+                                "type": "integer",
+                                "nullable": true,
+                                "description": "ID of the manufacture linked to this line, or null when there is none."
+                              },
+                              "material_cost": {
+                                "$ref": "#/components/schemas/Money",
+                                "description": "Make cost of the line, in the account's currency. Omitted for view-only users."
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "the key is not allowed to change data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a field is missing or invalid; nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "errors"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Every problem in one line"
+                    },
+                    "errors": {
+                      "type": "object",
+                      "description": "Messages by field name. A line's fields are named by their place in `line_items`, e.g. `{\"line_items[0].product_id\": [\"is not one of your products\"]}`",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "line_items"
+                ],
+                "properties": {
+                  "order_number": {
+                    "type": "string",
+                    "description": "Your order number. Generated when left out on create; can't be blank on update"
+                  },
+                  "customer_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "ID of one of your customers. null clears it"
+                  },
+                  "ordered_at": {
+                    "type": "string",
+                    "description": "Order date. Now when left out on create; can't be cleared. ISO 8601 date, read as the start of that day in the account's time zone, or a time with a zone"
+                  },
+                  "manufactured_at": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Date made. null clears it. ISO 8601 date, read as the start of that day in the account's time zone, or a time with a zone"
+                  },
+                  "shipped_at": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Date shipped. null clears it. ISO 8601 date, read as the start of that day in the account's time zone, or a time with a zone"
+                  },
+                  "due_at": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Due date. null clears it. ISO 8601 date, read as the start of that day in the account's time zone, or a time with a zone"
+                  },
+                  "discount_applied": {
+                    "type": "string",
+                    "description": "Decimal, 0 or more. Discount on the whole order"
+                  },
+                  "shipping_charged": {
+                    "type": "string",
+                    "description": "Decimal, 0 or more"
+                  },
+                  "shipping_taxable": {
+                    "type": "boolean"
+                  },
+                  "tax_rate": {
+                    "type": "string",
+                    "description": "Decimal percentage. Your sales tax rate when left out on create. Stored for reference: the tax charged is `total_tax`"
+                  },
+                  "total_tax": {
+                    "type": "string",
+                    "description": "Decimal, 0 or more. Tax charged on the order"
+                  },
+                  "paid": {
+                    "type": "boolean"
+                  },
+                  "category_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "ID of one of your order categories"
+                  },
+                  "location_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "ID of one of your locations"
+                  },
+                  "notes": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "line_items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "product_id",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "product_id": {
+                          "type": "integer",
+                          "description": "ID of one of your products. Required on a new line"
+                        },
+                        "variation_id": {
+                          "type": "integer",
+                          "nullable": true,
+                          "description": "ID of one of the product's variations. The product's default variation when left out on a new line, when null, or when the line moves to another product without one"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "description": "Decimal, more than 0. Required on a new line"
+                        },
+                        "unit_price": {
+                          "type": "string",
+                          "description": "Decimal, 0 or more. On a new line, the variation's base sale price (else the product's) when left out"
+                        },
+                        "notes": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/orders/{id}": {
@@ -3562,6 +5374,306 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update an order",
+        "tags": [
+          "Orders"
+        ],
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "description": "Changes only the fields sent; PUT works the same. In `line_items`, an entry with an `id` changes that line, or removes it with `\"_destroy\": true`; one without an `id` adds a line; lines left out stay as they are. Stock follows the change. An order imported from a sales channel takes what its edit screen allows: lines' products, variations and notes, the made, shipped and due dates, order number, customer, category, paid, notes and location. Its order date, discount, shipping, tax, line prices and quantities, and adding or removing lines return 422. The delivery address, sales channel and seller message can be changed in Stocksmith only: `address_id`, `shop_id` or `seller_message` returns 422. Needs an API key allowed to change data: tick \"Allow this key to change data\" when creating it, or choose \"Allow changes to data\" in its menu in Settings > API Keys. Any other key gets 403.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Order ID",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the updated order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "order"
+                  ],
+                  "properties": {
+                    "order": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "status",
+                        "costed",
+                        "line_items"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "ordered_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true,
+                          "description": "Order date"
+                        },
+                        "shipped_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "unshipped",
+                            "shipped",
+                            "cancelled"
+                          ]
+                        },
+                        "sales_channel": {
+                          "type": "object",
+                          "nullable": true,
+                          "description": "The shop the order came from, or null for a manual order.",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "provider": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "e.g. etsy, shopify, amazon"
+                            }
+                          }
+                        },
+                        "costed": {
+                          "type": "boolean",
+                          "description": "True when every active line has a make cost, shipped or not. An order with no active lines is costed. The app shows its uncosted warning only on shipped orders that are not cancelled."
+                        },
+                        "line_items": {
+                          "type": "array",
+                          "description": "Active lines only: cancelled lines are left out.",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "product_id",
+                              "quantity",
+                              "costed"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "product_id": {
+                                "type": "integer",
+                                "description": "ID of the product sold"
+                              },
+                              "variation_id": {
+                                "type": "integer",
+                                "nullable": true
+                              },
+                              "quantity": {
+                                "type": "string",
+                                "description": "Decimal string"
+                              },
+                              "costed": {
+                                "type": "boolean",
+                                "description": "False when the line's make cost is zero."
+                              },
+                              "manufacture_id": {
+                                "type": "integer",
+                                "nullable": true,
+                                "description": "ID of the manufacture linked to this line, or null when there is none."
+                              },
+                              "material_cost": {
+                                "$ref": "#/components/schemas/Money",
+                                "description": "Make cost of the line, in the account's currency. Omitted for view-only users."
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "the key is not allowed to change data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "order not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a field is invalid, or the order is imported and the field can't change; nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "errors"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Every problem in one line"
+                    },
+                    "errors": {
+                      "type": "object",
+                      "description": "Messages by field name. A line's fields are named by their place in `line_items`, e.g. `{\"line_items[0].product_id\": [\"is not one of your products\"]}`",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "order_number": {
+                    "type": "string",
+                    "description": "Your order number. Generated when left out on create; can't be blank on update"
+                  },
+                  "customer_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "ID of one of your customers. null clears it"
+                  },
+                  "ordered_at": {
+                    "type": "string",
+                    "description": "Order date. Now when left out on create; can't be cleared. ISO 8601 date, read as the start of that day in the account's time zone, or a time with a zone"
+                  },
+                  "manufactured_at": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Date made. null clears it. ISO 8601 date, read as the start of that day in the account's time zone, or a time with a zone"
+                  },
+                  "shipped_at": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Date shipped. null clears it. ISO 8601 date, read as the start of that day in the account's time zone, or a time with a zone"
+                  },
+                  "due_at": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Due date. null clears it. ISO 8601 date, read as the start of that day in the account's time zone, or a time with a zone"
+                  },
+                  "discount_applied": {
+                    "type": "string",
+                    "description": "Decimal, 0 or more. Discount on the whole order"
+                  },
+                  "shipping_charged": {
+                    "type": "string",
+                    "description": "Decimal, 0 or more"
+                  },
+                  "shipping_taxable": {
+                    "type": "boolean"
+                  },
+                  "tax_rate": {
+                    "type": "string",
+                    "description": "Decimal percentage. Your sales tax rate when left out on create. Stored for reference: the tax charged is `total_tax`"
+                  },
+                  "total_tax": {
+                    "type": "string",
+                    "description": "Decimal, 0 or more. Tax charged on the order"
+                  },
+                  "paid": {
+                    "type": "boolean"
+                  },
+                  "category_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "ID of one of your order categories"
+                  },
+                  "location_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "ID of one of your locations"
+                  },
+                  "notes": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "line_items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "product_id": {
+                          "type": "integer",
+                          "description": "ID of one of your products. Required on a new line"
+                        },
+                        "variation_id": {
+                          "type": "integer",
+                          "nullable": true,
+                          "description": "ID of one of the product's variations. The product's default variation when left out on a new line, when null, or when the line moves to another product without one"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "description": "Decimal, more than 0. Required on a new line"
+                        },
+                        "unit_price": {
+                          "type": "string",
+                          "description": "Decimal, 0 or more. On a new line, the variation's base sale price (else the product's) when left out"
+                        },
+                        "notes": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "id": {
+                          "type": "integer",
+                          "description": "The line to change. Leave out to add a line"
+                        },
+                        "_destroy": {
+                          "type": "boolean",
+                          "description": "true removes the line"
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -4333,6 +6445,281 @@
             }
           }
         }
+      },
+      "post": {
+        "summary": "Create a recipe",
+        "tags": [
+          "Recipes"
+        ],
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "description": "Creates the recipe for a product or component, or for one of its variations, with its material lines. Left out, `variation_id` is the default variation. A product or variation has one recipe, so a second one returns 422 with the existing recipe's ID: change that one with PATCH. Needs an API key allowed to change data: tick \"Allow this key to change data\" when creating it, or choose \"Allow changes to data\" in its menu in Settings > API Keys. Any other key gets 403.",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "the new recipe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "recipe"
+                  ],
+                  "properties": {
+                    "recipe": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "product_id",
+                        "name",
+                        "manufacture_batch_quantity",
+                        "ingredients",
+                        "created_at",
+                        "updated_at"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "product_id": {
+                          "type": "integer",
+                          "description": "ID of the associated product"
+                        },
+                        "product_name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "variation_id": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "variation_name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "manufacture_batch_quantity": {
+                          "type": "string",
+                          "description": "Decimal string"
+                        },
+                        "manufacture_minutes": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "notes": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "ingredients": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "ingredient_type": {
+                                "type": "string",
+                                "enum": [
+                                  "material",
+                                  "component"
+                                ],
+                                "description": "Which endpoint resolves ingredient_id: materials for 'material', components for 'component'"
+                              },
+                              "ingredient_id": {
+                                "type": "integer",
+                                "nullable": true,
+                                "description": "ID of the material or component. Null only when a component's record is missing"
+                              },
+                              "ingredient_name": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "ingredient_sku": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "SKU of the material or component. Null when it has none"
+                              },
+                              "material_id": {
+                                "type": "integer",
+                                "nullable": true,
+                                "deprecated": true,
+                                "description": "Deprecated: use ingredient_id. Populated for materials only, null for components"
+                              },
+                              "material_name": {
+                                "type": "string",
+                                "nullable": true,
+                                "deprecated": true,
+                                "description": "Deprecated: use ingredient_name"
+                              },
+                              "quantity": {
+                                "type": "string",
+                                "description": "Decimal string"
+                              },
+                              "unit": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "Unit of measure name"
+                              }
+                            }
+                          }
+                        },
+                        "total_cost": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Total materials cost. Omitted for view-only users."
+                        },
+                        "unit_cost": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Per-unit materials cost. Omitted for view-only users."
+                        },
+                        "total_labour_cost": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Total estimated labour cost. Omitted for view-only users."
+                        },
+                        "unit_labour_cost": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Per-unit estimated labour cost. Omitted for view-only users."
+                        },
+                        "total_cogs": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Total cost of goods sold. Omitted for view-only users."
+                        },
+                        "unit_cogs": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Per-unit cost of goods sold. Omitted for view-only users."
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updated_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "the key is not allowed to change data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a field is missing or invalid, or the product or variation already has a recipe; nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "errors"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Every problem in one line"
+                    },
+                    "errors": {
+                      "type": "object",
+                      "description": "Messages by field name. A line's own problem is keyed by its place in the list, e.g. `{\"ingredients[0].material_id\": [\"is not one of your materials\"]}`",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "product_id",
+                  "name"
+                ],
+                "properties": {
+                  "product_id": {
+                    "type": "integer",
+                    "description": "One of your products or components"
+                  },
+                  "variation_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "One of that product's variations"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Required on create"
+                  },
+                  "manufacture_batch_quantity": {
+                    "type": "string",
+                    "description": "Decimal, more than 0 and less than 1,000,000. How many one batch makes. Default 1"
+                  },
+                  "manufacture_minutes": {
+                    "type": "integer",
+                    "description": "Whole minutes to make one batch, 0 or more and less than 10,000,000. Default 0"
+                  },
+                  "notes": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "ingredients": {
+                    "type": "array",
+                    "description": "Material lines. Each entry is a change: with an `id` it changes that line (or deletes it with `remove: true`), without one it adds a line. Lines left out stay as they are. Component lines can't be changed here.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "description": "A line on this recipe. Leave out to add a line"
+                        },
+                        "material_id": {
+                          "type": "integer",
+                          "description": "One of your materials. Required on a new line"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "description": "Decimal, 0 or more. Required on a new line"
+                        },
+                        "remove": {
+                          "type": "boolean",
+                          "description": "true deletes the line named by `id`"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/recipes/{id}": {
@@ -4529,6 +6916,293 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update a recipe",
+        "tags": [
+          "Recipes"
+        ],
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "description": "Changes only the fields sent; PUT works the same. A recipe stays with its product, so a different `product_id` returns 422. Needs an API key allowed to change data: tick \"Allow this key to change data\" when creating it, or choose \"Allow changes to data\" in its menu in Settings > API Keys. Any other key gets 403.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Recipe ID",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the updated recipe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "recipe"
+                  ],
+                  "properties": {
+                    "recipe": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "product_id",
+                        "name",
+                        "manufacture_batch_quantity",
+                        "ingredients",
+                        "created_at",
+                        "updated_at"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "product_id": {
+                          "type": "integer",
+                          "description": "ID of the associated product"
+                        },
+                        "product_name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "variation_id": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "variation_name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "manufacture_batch_quantity": {
+                          "type": "string",
+                          "description": "Decimal string"
+                        },
+                        "manufacture_minutes": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "notes": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "ingredients": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "ingredient_type": {
+                                "type": "string",
+                                "enum": [
+                                  "material",
+                                  "component"
+                                ],
+                                "description": "Which endpoint resolves ingredient_id: materials for 'material', components for 'component'"
+                              },
+                              "ingredient_id": {
+                                "type": "integer",
+                                "nullable": true,
+                                "description": "ID of the material or component. Null only when a component's record is missing"
+                              },
+                              "ingredient_name": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "ingredient_sku": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "SKU of the material or component. Null when it has none"
+                              },
+                              "material_id": {
+                                "type": "integer",
+                                "nullable": true,
+                                "deprecated": true,
+                                "description": "Deprecated: use ingredient_id. Populated for materials only, null for components"
+                              },
+                              "material_name": {
+                                "type": "string",
+                                "nullable": true,
+                                "deprecated": true,
+                                "description": "Deprecated: use ingredient_name"
+                              },
+                              "quantity": {
+                                "type": "string",
+                                "description": "Decimal string"
+                              },
+                              "unit": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "Unit of measure name"
+                              }
+                            }
+                          }
+                        },
+                        "total_cost": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Total materials cost. Omitted for view-only users."
+                        },
+                        "unit_cost": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Per-unit materials cost. Omitted for view-only users."
+                        },
+                        "total_labour_cost": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Total estimated labour cost. Omitted for view-only users."
+                        },
+                        "unit_labour_cost": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Per-unit estimated labour cost. Omitted for view-only users."
+                        },
+                        "total_cogs": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Total cost of goods sold. Omitted for view-only users."
+                        },
+                        "unit_cogs": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Per-unit cost of goods sold. Omitted for view-only users."
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updated_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "the key is not allowed to change data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "recipe not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a field or line is invalid; nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "errors"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Every problem in one line"
+                    },
+                    "errors": {
+                      "type": "object",
+                      "description": "Messages by field name. A line's own problem is keyed by its place in the list, e.g. `{\"ingredients[0].material_id\": [\"is not one of your materials\"]}`",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "variation_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "Moves the recipe to another of its product's variations; null means the default one"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Required on create"
+                  },
+                  "manufacture_batch_quantity": {
+                    "type": "string",
+                    "description": "Decimal, more than 0 and less than 1,000,000. How many one batch makes. Default 1"
+                  },
+                  "manufacture_minutes": {
+                    "type": "integer",
+                    "description": "Whole minutes to make one batch, 0 or more and less than 10,000,000. Default 0"
+                  },
+                  "notes": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "ingredients": {
+                    "type": "array",
+                    "description": "Material lines. Each entry is a change: with an `id` it changes that line (or deletes it with `remove: true`), without one it adds a line. Lines left out stay as they are. Component lines can't be changed here.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "description": "A line on this recipe. Leave out to add a line"
+                        },
+                        "material_id": {
+                          "type": "integer",
+                          "description": "One of your materials. Required on a new line"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "description": "Decimal, 0 or more. Required on a new line"
+                        },
+                        "remove": {
+                          "type": "boolean",
+                          "description": "true deletes the line named by `id`"
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }

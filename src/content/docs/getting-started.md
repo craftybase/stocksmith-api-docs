@@ -3,12 +3,13 @@ title: Getting Started
 description: How to start using the Stocksmith API.
 ---
 
-The Stocksmith API is a REST API that returns JSON. It gives you programmatic read access
-to your inventory — materials, products, components, recipes, manufactures, expenses, and
-inventory adjustments.
+The Stocksmith API is a REST API that returns JSON. It gives you programmatic access
+to your inventory — materials, products, components, recipes, manufactures, expenses,
+orders, and inventory adjustments.
 
-The API is currently **read-only**: every endpoint is a `GET`. Write endpoints are planned
-but not yet available.
+Every resource can be read with `GET`. Some can also be changed — see the table under
+[Resources](#resources). Changing data needs an API key that is allowed to change data;
+see [Authentication](/authentication/#keys-that-can-change-data).
 
 ## Base URL
 
@@ -38,13 +39,15 @@ the new host. Update your clients rather than relying on it — many HTTP client
 |----------|-----------|
 | Ping | `GET /ping` — health check, verifies the token |
 | Account | `GET /account` |
-| Materials | `GET /materials`, `GET /materials/{id}` |
+| Materials | `GET /materials`, `GET /materials/{id}`, `POST /materials`, `PATCH /materials/{id}` |
 | Products | `GET /products`, `GET /products/{id}` |
 | Components | `GET /components`, `GET /components/{id}` |
-| Recipes | `GET /recipes`, `GET /recipes/{id}` |
-| Manufactures | `GET /manufactures`, `GET /manufactures/{id}` |
-| Expenses | `GET /expenses`, `GET /expenses/{id}` |
+| Recipes | `GET /recipes`, `GET /recipes/{id}`, `POST /recipes`, `PATCH /recipes/{id}` |
+| Manufactures | `GET /manufactures`, `GET /manufactures/{id}`, `POST /manufactures`, `PATCH /manufactures/{id}`, `DELETE /manufactures/{id}` |
+| Expenses | `GET /expenses`, `GET /expenses/{id}`, `POST /expenses` |
+| Orders | `GET /orders`, `GET /orders/{id}` — newest first; filter by `costed`. `POST /orders`, `PATCH /orders/{id}` |
 | Inventory adjustments | `GET /inventory_adjustments`, `GET /materials/{material_id}/inventory_adjustments`, `GET /components/{component_id}/inventory_adjustments` |
+| Manual inventory adjustments | `POST /materials/{material_id}/inventory_adjustments`, `DELETE /materials/{material_id}/inventory_adjustments/{id}`, `POST /components/{component_id}/inventory_adjustments`, `DELETE /components/{component_id}/inventory_adjustments/{id}` — only manual adjustments can be deleted |
 
 ## Filtering catalog lists
 
