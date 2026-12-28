@@ -63,7 +63,7 @@ edit — this map is how the docs were written and audited:
 |---|---|
 | Getting Started (base URL) | `spec/swagger_helper.rb` (`servers`) — but the LB/DNS decides the real host; verify with `curl` |
 | Getting Started (endpoints, filters) | `config/routes.rb` (`namespace :api`), `app/lib/api/v1/catalog_query.rb` |
-| Authentication (key format, 401/403, beta gating) | `app/models/api_key.rb` (`KEY_PREFIX`), `app/controllers/concerns/api/api_key_authentication.rb`, `Account#public_api_enabled?` |
+| Authentication (key format, 401/403, access gating) | `app/models/api_key.rb` (`KEY_PREFIX`), `app/controllers/concerns/api/api_key_authentication.rb`, `Account#public_api_enabled?` |
 | Permissions (financial field omission) | `app/lib/api/v1/base_serializer.rb` (`can_view_financials?`) |
 | Pagination (defaults, clamp, `meta` envelope) | `app/controllers/api/v1/base_controller.rb` |
 | Errors (statuses, body shape, vocabulary) | `base_controller.rb` (`render_error`, `FIELD_TRANSLATIONS`), the controllers' 404s |
@@ -71,7 +71,7 @@ edit — this map is how the docs were written and audited:
 | Agents & LLMs (MCP server, tools) | `app/controllers/api/mcp/server_controller.rb`, `app/lib/api/mcp/` |
 | API Reference (everything under `/reference/`) | `docs/api/openapi.json` ← rswag specs + `spec/swagger_helper.rb` |
 
-Current state worth knowing: the API is **read-only** (beta, "Phase A" — every endpoint
+Current state worth knowing: the API is **read-only** ("Phase A" — every endpoint
 is a `GET`; access is for the Business and Growth plans, trial accounts on those plans
 included, via the `public_api` flag). When Phase B ships write endpoints, the guides gain
 the write-side story (validation errors, stock side-effects, migration ordering) — as

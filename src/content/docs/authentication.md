@@ -11,7 +11,7 @@ Go to **Settings → API Keys** in Stocksmith and create a key. Copy it immediat
 full key (`live_…`) is shown only once; after that only a masked form is displayed. Keys
 are managed by the account's primary user.
 
-API access is currently in beta and is available on the Business and Growth plans,
+API access is available on the Business and Growth plans,
 including trial accounts on those plans. Requests from an account without access return
 `403` with `API access is not enabled for this account`.
 
