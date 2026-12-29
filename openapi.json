@@ -1417,7 +1417,7 @@
             "bearer_auth": []
           }
         ],
-        "description": "Inventory adjustments, oldest first. An inventory adjustment is one change to stock: starting stock, a purchase, a manufacture, a manual adjustment or a stocktake. Read one material's (`/materials/{id}/inventory_adjustments`), one component's (`/components/{id}/inventory_adjustments`) or the whole account's (`/inventory_adjustments`); the same filters work on all three.\n\nAdjustments on the same day come in the order their balance was worked out, so in an unfiltered read of one material or component each `balance_after` is the one before plus `quantity`. `balance_after` is the running balance on the material's history tab. It counts purchases still on order, so the newest `balance_after` is the material's `stock_on_hand` plus its `on_order`.\n\nBalances and costs are recalculated in the background after a change. After a change dated in the past they can be out of date for a while, longer on a material with a very long history.\n\nThese endpoints read adjustments by their date. They do not report adjustments that were deleted, a changed cost on an older adjustment, or an adjustment entered today for an earlier date. To find the materials and components whose stock, on-order quantity or cost changed, read `GET /api/v1/materials` and `GET /api/v1/components` with `updated_since` (and `state=all`), then read their adjustments for the dates you care about, and do a full read now and then. A read paged over time is not a snapshot: an adjustment entered, re-dated or removed while you page can repeat a row or skip one on a later page. `id` lets you drop repeats; nothing recovers a skip, so if `meta.total_count` changes between your first and last page, read the window again.\n\nRead long histories in date windows, a month at a time. A read with no `from` and `to` on a very long history, or on the largest accounts, is slower, and its later pages slower still.\n\nTo read one material's or component's adjustments, use its own path: `material_id` and `component_id` are not filters on this one, and sending either returns 400 naming it.",
+        "description": "Inventory adjustments, oldest first. An inventory adjustment is one change to stock: starting stock, a purchase, a manufacture, a manual adjustment or a stocktake. Read one material's (`/materials/{id}/inventory_adjustments`), one component's (`/components/{id}/inventory_adjustments`) or the whole account's materials and components (`/inventory_adjustments`); the same filters work on all three. A product's adjustments are at `/products/{id}/inventory_adjustments`.\n\nAdjustments on the same day come in the order their balance was worked out, so in an unfiltered read of one material or component each `balance_after` is the one before plus `quantity`. `balance_after` is the running balance on the material's history tab. It counts purchases still on order, so the newest `balance_after` is the material's `stock_on_hand` plus its `on_order`.\n\nBalances and costs are recalculated in the background after a change. After a change dated in the past they can be out of date for a while, longer on a material with a very long history.\n\nThese endpoints read adjustments by their date. They do not report adjustments that were deleted, a changed cost on an older adjustment, or an adjustment entered today for an earlier date. To find the materials and components whose stock, on-order quantity or cost changed, read `GET /api/v1/materials` and `GET /api/v1/components` with `updated_since` (and `state=all`), then read their adjustments for the dates you care about, and do a full read now and then. A read paged over time is not a snapshot: an adjustment entered, re-dated or removed while you page can repeat a row or skip one on a later page. `id` lets you drop repeats; nothing recovers a skip, so if `meta.total_count` changes between your first and last page, read the window again.\n\nRead long histories in date windows, a month at a time. A read with no `from` and `to` on a very long history, or on the largest accounts, is slower, and its later pages slower still.\n\nTo read one material's or component's adjustments, use its own path: `material_id` and `component_id` are not filters on this one, and sending either returns 400 naming it.",
         "parameters": [
           {
             "name": "from",
@@ -1629,7 +1629,7 @@
             "bearer_auth": []
           }
         ],
-        "description": "Inventory adjustments, oldest first. An inventory adjustment is one change to stock: starting stock, a purchase, a manufacture, a manual adjustment or a stocktake. Read one material's (`/materials/{id}/inventory_adjustments`), one component's (`/components/{id}/inventory_adjustments`) or the whole account's (`/inventory_adjustments`); the same filters work on all three.\n\nAdjustments on the same day come in the order their balance was worked out, so in an unfiltered read of one material or component each `balance_after` is the one before plus `quantity`. `balance_after` is the running balance on the material's history tab. It counts purchases still on order, so the newest `balance_after` is the material's `stock_on_hand` plus its `on_order`.\n\nBalances and costs are recalculated in the background after a change. After a change dated in the past they can be out of date for a while, longer on a material with a very long history.\n\nThese endpoints read adjustments by their date. They do not report adjustments that were deleted, a changed cost on an older adjustment, or an adjustment entered today for an earlier date. To find the materials and components whose stock, on-order quantity or cost changed, read `GET /api/v1/materials` and `GET /api/v1/components` with `updated_since` (and `state=all`), then read their adjustments for the dates you care about, and do a full read now and then. A read paged over time is not a snapshot: an adjustment entered, re-dated or removed while you page can repeat a row or skip one on a later page. `id` lets you drop repeats; nothing recovers a skip, so if `meta.total_count` changes between your first and last page, read the window again.\n\nRead long histories in date windows, a month at a time. A read with no `from` and `to` on a very long history, or on the largest accounts, is slower, and its later pages slower still.",
+        "description": "Inventory adjustments, oldest first. An inventory adjustment is one change to stock: starting stock, a purchase, a manufacture, a manual adjustment or a stocktake. Read one material's (`/materials/{id}/inventory_adjustments`), one component's (`/components/{id}/inventory_adjustments`) or the whole account's materials and components (`/inventory_adjustments`); the same filters work on all three. A product's adjustments are at `/products/{id}/inventory_adjustments`.\n\nAdjustments on the same day come in the order their balance was worked out, so in an unfiltered read of one material or component each `balance_after` is the one before plus `quantity`. `balance_after` is the running balance on the material's history tab. It counts purchases still on order, so the newest `balance_after` is the material's `stock_on_hand` plus its `on_order`.\n\nBalances and costs are recalculated in the background after a change. After a change dated in the past they can be out of date for a while, longer on a material with a very long history.\n\nThese endpoints read adjustments by their date. They do not report adjustments that were deleted, a changed cost on an older adjustment, or an adjustment entered today for an earlier date. To find the materials and components whose stock, on-order quantity or cost changed, read `GET /api/v1/materials` and `GET /api/v1/components` with `updated_since` (and `state=all`), then read their adjustments for the dates you care about, and do a full read now and then. A read paged over time is not a snapshot: an adjustment entered, re-dated or removed while you page can repeat a row or skip one on a later page. `id` lets you drop repeats; nothing recovers a skip, so if `meta.total_count` changes between your first and last page, read the window again.\n\nRead long histories in date windows, a month at a time. A read with no `from` and `to` on a very long history, or on the largest accounts, is slower, and its later pages slower still.",
         "parameters": [
           {
             "name": "material_id",
@@ -2156,7 +2156,7 @@
             "bearer_auth": []
           }
         ],
-        "description": "Inventory adjustments, oldest first. An inventory adjustment is one change to stock: starting stock, a purchase, a manufacture, a manual adjustment or a stocktake. Read one material's (`/materials/{id}/inventory_adjustments`), one component's (`/components/{id}/inventory_adjustments`) or the whole account's (`/inventory_adjustments`); the same filters work on all three.\n\nAdjustments on the same day come in the order their balance was worked out, so in an unfiltered read of one material or component each `balance_after` is the one before plus `quantity`. `balance_after` is the running balance on the material's history tab. It counts purchases still on order, so the newest `balance_after` is the material's `stock_on_hand` plus its `on_order`.\n\nBalances and costs are recalculated in the background after a change. After a change dated in the past they can be out of date for a while, longer on a material with a very long history.\n\nThese endpoints read adjustments by their date. They do not report adjustments that were deleted, a changed cost on an older adjustment, or an adjustment entered today for an earlier date. To find the materials and components whose stock, on-order quantity or cost changed, read `GET /api/v1/materials` and `GET /api/v1/components` with `updated_since` (and `state=all`), then read their adjustments for the dates you care about, and do a full read now and then. A read paged over time is not a snapshot: an adjustment entered, re-dated or removed while you page can repeat a row or skip one on a later page. `id` lets you drop repeats; nothing recovers a skip, so if `meta.total_count` changes between your first and last page, read the window again.\n\nRead long histories in date windows, a month at a time. A read with no `from` and `to` on a very long history, or on the largest accounts, is slower, and its later pages slower still.",
+        "description": "Inventory adjustments, oldest first. An inventory adjustment is one change to stock: starting stock, a purchase, a manufacture, a manual adjustment or a stocktake. Read one material's (`/materials/{id}/inventory_adjustments`), one component's (`/components/{id}/inventory_adjustments`) or the whole account's materials and components (`/inventory_adjustments`); the same filters work on all three. A product's adjustments are at `/products/{id}/inventory_adjustments`.\n\nAdjustments on the same day come in the order their balance was worked out, so in an unfiltered read of one material or component each `balance_after` is the one before plus `quantity`. `balance_after` is the running balance on the material's history tab. It counts purchases still on order, so the newest `balance_after` is the material's `stock_on_hand` plus its `on_order`.\n\nBalances and costs are recalculated in the background after a change. After a change dated in the past they can be out of date for a while, longer on a material with a very long history.\n\nThese endpoints read adjustments by their date. They do not report adjustments that were deleted, a changed cost on an older adjustment, or an adjustment entered today for an earlier date. To find the materials and components whose stock, on-order quantity or cost changed, read `GET /api/v1/materials` and `GET /api/v1/components` with `updated_since` (and `state=all`), then read their adjustments for the dates you care about, and do a full read now and then. A read paged over time is not a snapshot: an adjustment entered, re-dated or removed while you page can repeat a row or skip one on a later page. `id` lets you drop repeats; nothing recovers a skip, so if `meta.total_count` changes between your first and last page, read the window again.\n\nRead long histories in date windows, a month at a time. A read with no `from` and `to` on a very long history, or on the largest accounts, is slower, and its later pages slower still.",
         "parameters": [
           {
             "name": "component_id",
@@ -2652,6 +2652,442 @@
           },
           "404": {
             "description": "component or adjustment not found"
+          }
+        }
+      }
+    },
+    "/api/v1/products/{product_id}/inventory_adjustments": {
+      "get": {
+        "summary": "List a product's inventory adjustments",
+        "tags": [
+          "Inventory adjustments"
+        ],
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "description": "A product's inventory adjustments across all its variations, oldest first: starting stock, orders, manufactures, manual adjustments and stocktakes. Each row names its variation. Cancelled rows are listed too, with `cancelled` true; the product's stock counts leave them out.\n\nStock counts and costs are recalculated in the background after a change, so a read straight after one can show the old count, and a new negative adjustment with no cost yet.",
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "description": "Product ID",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number (default: 1)",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "description": "Results per page (default: 25, max: 100)",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "paginated list of the product's inventory adjustments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "inventory_adjustments",
+                    "meta"
+                  ],
+                  "properties": {
+                    "inventory_adjustments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "date",
+                          "reason",
+                          "adjuster",
+                          "quantity",
+                          "variation_id",
+                          "category",
+                          "notes",
+                          "cancelled"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "date": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "Day of the inventory adjustment in the account's time zone (`time_zone` on `GET /api/v1/account`). An adjustment stored without a date shows the account's start date."
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "starting",
+                              "order",
+                              "manufacture",
+                              "adjustment",
+                              "stocktake"
+                            ]
+                          },
+                          "adjuster": {
+                            "type": "object",
+                            "nullable": true,
+                            "description": "The record behind the adjustment: an order (`GET /api/v1/orders/{id}`), a manufacture (`GET /api/v1/manufactures/{id}`) or a stocktake (not yet readable through the API). Null for starting stock and manual adjustments.",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "order",
+                                  "manufacture",
+                                  "stocktake"
+                                ]
+                              },
+                              "id": {
+                                "type": "integer"
+                              }
+                            }
+                          },
+                          "quantity": {
+                            "type": "string",
+                            "description": "Decimal string, stock units. Negative when stock went down"
+                          },
+                          "variation_id": {
+                            "type": "integer",
+                            "nullable": true,
+                            "description": "The variation whose stock moved, one of the product's `variations`"
+                          },
+                          "category": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Name of the adjustment category. Null for an adjustment without one, and for a category that has since been removed."
+                          },
+                          "notes": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Null when blank"
+                          },
+                          "cancelled": {
+                            "type": "boolean",
+                            "description": "True for a cancelled row, which no stock count includes"
+                          },
+                          "unit_cost": {
+                            "$ref": "#/components/schemas/Money",
+                            "nullable": true,
+                            "description": "Omitted for view-only users. Stock added by an adjustment is costed at zero; stock taken away takes the running average cost once it has been recalculated."
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PaginationMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "missing or invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "product not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add a manual adjustment to a product",
+        "tags": [
+          "Inventory adjustments"
+        ],
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "description": "Adds a manual adjustment (reason `adjustment`) to one of the product's variations. A positive `quantity` adds stock and a negative one takes it away. There is no cost field: stock added is costed at zero, and stock taken away takes the running average cost.\n\nStock counts and costs are recalculated in the background, so the product's stock and `unit_cost` in the response can differ on a later read.\n\nTo retry safely after a timeout, send an `Idempotency-Key` header. A repeat with the same key from the same API key within 24 hours returns the first adjustment with 201 and adds nothing. The same key with a different `date`, `quantity`, `notes`, `category`, `variation_id` or product returns 422. Without the header, sending the same request twice adds two adjustments.\n\nNeeds an API key allowed to change data: tick \"Allow this key to change data\" when creating it, or choose \"Allow changes to data\" in its menu in Settings > API Keys. Any other key gets 403.",
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "description": "Product ID",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Optional. A string you make up for this adjustment, such as a UUID, up to 255 characters. Keys are kept for 24 hours.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "the new adjustment, as the list returns it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "inventory_adjustment"
+                  ],
+                  "properties": {
+                    "inventory_adjustment": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "date",
+                        "reason",
+                        "adjuster",
+                        "quantity",
+                        "variation_id",
+                        "category",
+                        "notes",
+                        "cancelled"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "date": {
+                          "type": "string",
+                          "format": "date",
+                          "description": "Day of the inventory adjustment in the account's time zone (`time_zone` on `GET /api/v1/account`). An adjustment stored without a date shows the account's start date."
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "starting",
+                            "order",
+                            "manufacture",
+                            "adjustment",
+                            "stocktake"
+                          ]
+                        },
+                        "adjuster": {
+                          "type": "object",
+                          "nullable": true,
+                          "description": "The record behind the adjustment: an order (`GET /api/v1/orders/{id}`), a manufacture (`GET /api/v1/manufactures/{id}`) or a stocktake (not yet readable through the API). Null for starting stock and manual adjustments.",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "order",
+                                "manufacture",
+                                "stocktake"
+                              ]
+                            },
+                            "id": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "description": "Decimal string, stock units. Negative when stock went down"
+                        },
+                        "variation_id": {
+                          "type": "integer",
+                          "nullable": true,
+                          "description": "The variation whose stock moved, one of the product's `variations`"
+                        },
+                        "category": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Name of the adjustment category. Null for an adjustment without one, and for a category that has since been removed."
+                        },
+                        "notes": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Null when blank"
+                        },
+                        "cancelled": {
+                          "type": "boolean",
+                          "description": "True for a cancelled row, which no stock count includes"
+                        },
+                        "unit_cost": {
+                          "$ref": "#/components/schemas/Money",
+                          "nullable": true,
+                          "description": "Omitted for view-only users. Stock added by an adjustment is costed at zero; stock taken away takes the running average cost once it has been recalculated."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "the key is not allowed to change data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "product not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a field is missing or not valid, or the Idempotency-Key was already used for a different request, or the variation is not one of the product's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "errors"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Every problem in one line"
+                    },
+                    "errors": {
+                      "type": "object",
+                      "description": "Messages by field name, e.g. `{\"quantity\": [\"is not a number\"]}`",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "the adjustment this Idempotency-Key added has since been deleted, or a request with the same key is still being saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "date",
+                  "quantity"
+                ],
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "YYYY-MM-DD, a day in the account's time zone (`time_zone` on `GET /api/v1/account`)"
+                  },
+                  "quantity": {
+                    "type": "string",
+                    "description": "Decimal string (a JSON number works too), stock units. Negative to take stock away"
+                  },
+                  "notes": {
+                    "type": "string"
+                  },
+                  "category": {
+                    "type": "string",
+                    "description": "Name of one of your adjustment categories. An unknown name returns 422; it is not created"
+                  },
+                  "variation_id": {
+                    "type": "string",
+                    "description": "Id of one of the product's variations, as a number or a string. Left out or blank, the product's default variation. Another product's variation, or a value that is not an id, returns 422"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/products/{product_id}/inventory_adjustments/{id}": {
+      "delete": {
+        "summary": "Delete a product's manual adjustment",
+        "tags": [
+          "Inventory adjustments"
+        ],
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "description": "Deletes one of the product's manual adjustments (reason `adjustment`). Starting stock, orders, manufactures and stocktakes are changed where they were made: deleting one here returns 422 naming its reason, and nothing is deleted. Deleting a manual adjustment also returns 422, under `quantity`, when it would take the product's or a variation's stock outside what it can hold (-99999999.99999 to 99999999.99999); the adjustment is kept.\n\nNeeds an API key allowed to change data: tick \"Allow this key to change data\" when creating it, or choose \"Allow changes to data\" in its menu in Settings > API Keys. Any other key gets 403.",
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "description": "Product ID",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Inventory adjustment ID",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "deleted"
+          },
+          "404": {
+            "description": "product or adjustment not found"
+          },
+          "422": {
+            "description": "the adjustment is not a manual one, or removing it would take stock outside its limits"
           }
         }
       }

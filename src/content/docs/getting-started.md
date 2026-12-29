@@ -23,7 +23,7 @@ the new host. Update your clients rather than relying on it — many HTTP client
 
 ## Quick start
 
-1. **Generate an API key** in Stocksmith under **Settings → API Keys**. See [Authentication](/authentication/).
+1. **Generate an API key** in Stocksmith under **Settings → API Keys** (Business and Growth plans). See [Authentication](/authentication/).
 2. **Verify the key** with the ping endpoint, passing it as a Bearer token:
 
    ```bash
@@ -46,8 +46,8 @@ the new host. Update your clients rather than relying on it — many HTTP client
 | Manufactures | `GET /manufactures`, `GET /manufactures/{id}`, `POST /manufactures`, `PATCH /manufactures/{id}`, `DELETE /manufactures/{id}` |
 | Expenses | `GET /expenses`, `GET /expenses/{id}`, `POST /expenses` |
 | Orders | `GET /orders`, `GET /orders/{id}` — newest first; filter by `costed`. `POST /orders`, `PATCH /orders/{id}` |
-| Inventory adjustments | `GET /inventory_adjustments`, `GET /materials/{material_id}/inventory_adjustments`, `GET /components/{component_id}/inventory_adjustments` |
-| Manual inventory adjustments | `POST /materials/{material_id}/inventory_adjustments`, `DELETE /materials/{material_id}/inventory_adjustments/{id}`, `POST /components/{component_id}/inventory_adjustments`, `DELETE /components/{component_id}/inventory_adjustments/{id}` — only manual adjustments can be deleted |
+| Inventory adjustments | `GET /inventory_adjustments` (materials and components), `GET /materials/{material_id}/inventory_adjustments`, `GET /components/{component_id}/inventory_adjustments`, `GET /products/{product_id}/inventory_adjustments` |
+| Manual inventory adjustments | `POST /materials/{material_id}/inventory_adjustments`, `DELETE /materials/{material_id}/inventory_adjustments/{id}`, `POST /components/{component_id}/inventory_adjustments`, `DELETE /components/{component_id}/inventory_adjustments/{id}`, `POST /products/{product_id}/inventory_adjustments`, `DELETE /products/{product_id}/inventory_adjustments/{id}` — only manual adjustments can be deleted |
 
 ## Filtering catalog lists
 

@@ -9,7 +9,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Stocksmith API',
-      description: 'REST API for materials, products, components, recipes, manufactures, and expenses.',
+      description: 'REST API to read your inventory and make supported changes: materials, products, components, recipes, manufactures, expenses, orders, and inventory adjustments.',
       favicon: '/favicon.svg',
       // Logos are named by their own colour, so map by theme function:
       // black wordmark on light backgrounds, white wordmark on dark backgrounds.
