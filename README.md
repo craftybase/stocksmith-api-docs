@@ -29,11 +29,11 @@ Two things flow from there:
 Run this whenever API-touching work merges in craftybase-app (or periodically to check):
 
 ```bash
-# 1. See what has drifted (schema copy, endpoints, quoted facts):
+# 1. See what has drifted (schema copy, endpoints, quoted facts) from craftybase-app's origin/main:
 bin/check-drift.sh
 
 # 2. Pull in the new schema — builds, commits, and PUSHES (= deploys the live site):
-bin/sync-schema.sh              # copy the schema craftybase-app has committed
+bin/sync-schema.sh              # copy the schema on craftybase-app's origin/main
 bin/sync-schema.sh --regenerate # or re-run rswag in ../craftybase-app first
 
 # 3. If the change is prose-relevant (new resource, changed limits, auth changes),
@@ -42,11 +42,13 @@ bin/sync-schema.sh --regenerate # or re-run rswag in ../craftybase-app first
 bin/check-drift.sh && npm run build
 ```
 
-`bin/check-drift.sh` needs the sibling `../craftybase-app` checkout and verifies:
+`bin/check-drift.sh` needs the sibling `../craftybase-app` clone. It reads that repo's
+`origin/main` (fetch first; override with `APP_REF`), not the checked-out files, and verifies:
 
 - `openapi.json` matches the app's committed schema,
 - every endpoint mentioned in the prose exists in the schema **and vice versa** — a
   newly shipped endpoint fails the check until a guide mentions it,
+- every MCP tool in the app is named in the Agents & LLMs guide,
 - the base URL and MCP URL in the prose sit on the schema's `servers` host,
 - facts quoted in the prose match the code: rate limits and the API key prefix,
   including the schema's own `bearer_auth` description.
@@ -71,11 +73,12 @@ edit — this map is how the docs were written and audited:
 | Agents & LLMs (MCP server, tools) | `app/controllers/api/mcp/server_controller.rb`, `app/lib/api/mcp/` |
 | API Reference (everything under `/reference/`) | `docs/api/openapi.json` ← rswag specs + `spec/swagger_helper.rb` |
 
-Current state worth knowing: the API is **read-only** ("Phase A" — every endpoint
-is a `GET`; access is for the Business and Growth plans, trial accounts on those plans
-included, via the `public_api` flag). When Phase B ships write endpoints, the guides gain
-the write-side story (validation errors, stock side-effects, migration ordering) — as
-shipped behavior, not before.
+Current state worth knowing: the REST API reads every resource and **writes some of
+them** (the non-`GET` operations in `openapi.json`). It is for the Business and Growth
+plans, trial accounts on those plans included, and writes need a key that is allowed to
+change data. The MCP server is **read only** and available on every plan: lower plans sign
+in with OAuth and get fewer tools. The rules are in craftybase-app,
+`.vault/decisions/2026-12-10-api-mcp-access-rules.md`.
 
 ## Local development
 

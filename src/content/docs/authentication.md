@@ -15,6 +15,9 @@ API access is available on the Business and Growth plans,
 including trial accounts on those plans. Requests from an account without access return
 `403` with `API access is not enabled for this account`.
 
+AI assistants are different: the [MCP server](/agents/) is available on every plan, by
+signing in with Stocksmith instead of using a key.
+
 ## Making authenticated requests
 
 Pass the key in the `Authorization` header:

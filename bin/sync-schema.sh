@@ -12,7 +12,7 @@
 # see whether the schema or any prose facts have drifted.
 #
 # Usage:
-#   bin/sync-schema.sh                # copy the committed schema from ../craftybase-app
+#   bin/sync-schema.sh                # copy the schema on origin/main of ../craftybase-app
 #   bin/sync-schema.sh --regenerate   # regenerate it there first (rswag), then copy
 #   bin/sync-schema.sh /path/to/openapi.json
 #
@@ -21,12 +21,19 @@ cd "$(dirname "$0")/.."
 
 APP_DIR="${APP_DIR:-../craftybase-app}"
 SRC="$APP_DIR/docs/api/openapi.json"
+APP_REF="${APP_REF:-origin/main}"
 
 if [ "${1:-}" = "--regenerate" ]; then
   echo "Regenerating schema in $APP_DIR (rswag)…"
   (cd "$APP_DIR" && RAILS_ENV=test bundle exec rake rswag:specs:swaggerize)
 elif [ -n "${1:-}" ]; then
   SRC="$1"
+else
+  # The released schema, whatever the app checkout happens to have checked out.
+  git -C "$APP_DIR" fetch -q origin
+  SRC=$(mktemp)
+  trap 'rm -f "$SRC"' EXIT
+  git -C "$APP_DIR" show "$APP_REF:docs/api/openapi.json" > "$SRC"
 fi
 
 if [ ! -f "$SRC" ]; then

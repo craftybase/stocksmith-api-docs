@@ -16,6 +16,10 @@
 # Usage:
 #   bin/check-drift.sh [path-to-craftybase-app]   # default: ../craftybase-app
 #
+# Reads the app at APP_REF (default origin/main), not its working tree, so a
+# checkout left on an old commit cannot hide drift. Run `git fetch` there first.
+# APP_REF= (empty) reads the working tree.
+#
 # Prints every failure and exits non-zero if any check failed. Checks that need
 # the app repo are skipped with a note when it isn't checked out.
 #
@@ -29,6 +33,16 @@ FAILURES=0
 fail() { echo "FAIL: $*"; FAILURES=$((FAILURES + 1)); }
 ok()   { echo "  ok: $*"; }
 skip() { echo "skip: $*"; }
+
+APP_REF="${APP_REF-origin/main}"
+if [ -n "$APP_REF" ] && git -C "$APP" rev-parse -q --verify "$APP_REF^{commit}" >/dev/null 2>&1; then
+  echo "Reading $APP at $APP_REF ($(git -C "$APP" log -1 --format='%h, %cd' --date=short "$APP_REF"))"
+  SNAPSHOT=$(mktemp -d)
+  trap 'rm -rf "$SNAPSHOT"' EXIT
+  git -C "$APP" archive "$APP_REF" -- docs/api/openapi.json config/initializers/mcp.rb \
+    config/initializers/rack_attack.rb app/models/api_key.rb app/lib/api/mcp | tar -x -C "$SNAPSHOT" || exit 1
+  APP="$SNAPSHOT"
+fi
 
 # -- 1. schema copy is current ------------------------------------------------
 if [ -f "$APP/docs/api/openapi.json" ]; then
@@ -159,6 +173,22 @@ sys.exit(0 if '$prefix' in desc and 'cb_$prefix' not in desc else 1)
   fi
 else
   skip "key-prefix check ($API_KEY_RB not found)"
+fi
+
+# -- 6. every MCP tool is named in the agents guide -----------------------------
+TOOLS_DIR="$APP/app/lib/api/mcp/tools"
+if [ -d "$TOOLS_DIR" ]; then
+  missing=""
+  for tool in $(sed -nE 's/^[[:space:]]*tool_name "([a-z_]+)".*/\1/p' "$TOOLS_DIR"/*.rb); do
+    grep -q "\`$tool\`" "$DOCS/agents.md" || missing="$missing $tool"
+  done
+  if [ -n "$missing" ]; then
+    fail "agents.md does not name these MCP tools:$missing"
+  else
+    ok "every MCP tool is named in agents.md"
+  fi
+else
+  skip "MCP tool check ($TOOLS_DIR not found)"
 fi
 
 echo

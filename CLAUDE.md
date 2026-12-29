@@ -14,7 +14,7 @@ re-sync.
 - `bin/check-drift.sh` — audits this repo against `../craftybase-app` (schema copy,
   prose↔schema endpoint agreement, rate limits, key prefix). Run it before and after
   any docs change.
-- `bin/sync-schema.sh [--regenerate]` — copies the schema in, builds, commits, **pushes**
+- `bin/sync-schema.sh [--regenerate]` — copies the schema on the app's `origin/main` in, builds, commits, **pushes**
   (which deploys the live site).
 
 ## Content rules
